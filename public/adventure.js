@@ -108,7 +108,7 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   }
 
   // A retry retains the original request ID, even if the first response was lost.
-  async function run(message, request, success, lock = () => {}) {
+  async function run(message, request, success, lock = locked => {}) {
     if (busy) return
     const current = generation
     busy = true
@@ -155,6 +155,7 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     const done = restored || !!result
     const map = div('adv-art adv-map')
     const deck = div('adv-deck')
+    /** @type {HTMLDivElement | undefined} */
     let cupSlot
     cards.forEach((original, index) => {
       const card = index === 1 && result ? result.next : original

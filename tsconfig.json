@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "ES2023",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "paths": {
+      "/vendor/model-viewer.js": ["./node_modules/@google/model-viewer/lib/model-viewer.d.ts"],
+      "/build/world.js": ["./src3d/world.js"]
+    }
+  },
+  "include": ["server.mjs", "lib", "shared", "public", "convex", "fixtures", "src3d", "scripts"],
+  "exclude": ["**/*.test.mjs", "node_modules", "build"]
+}

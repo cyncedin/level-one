@@ -52,6 +52,7 @@ export function mountBrowser(doc, showClassicMap) {
         button.disabled = true;
         button.textContent = 'Mic unavailable';
         button.removeAttribute('aria-keyshortcuts');
+        return () => {};
       };
     }
     unmount = mountAdventure(root, {

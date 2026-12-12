@@ -28,6 +28,7 @@ function sources(items) {
   return items.map(item => ({ title: text(item.title), url: text(item.url) }));
 }
 
+/** @param {{fetch?: typeof fetch, onSaved?: (id: string) => void, onExpired?: (id: string) => void}} [options] */
 export function createApi({ fetch: request = globalThis.fetch, onSaved, onExpired } = {}) {
   let session = new AbortController();
 

@@ -16,6 +16,7 @@ export function createVoice({ transcribe, speech }) {
   let active;
   let muted = false;
   let unbind;
+  /** @type {(state: string, timing?: {startedAt: number, latencyMs: number}) => void} */
   let report = () => {};
 
   function endCapture(turn) {

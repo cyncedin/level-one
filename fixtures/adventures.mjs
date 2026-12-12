@@ -61,6 +61,7 @@ export function discountSample() {
 }
 
 // Each step pairs a player input with the public response. Hints stay separate.
+/** @param {ReturnType<typeof validatePlan>} plan */
 function conversation({ adventure, privateBrief }, answer, reply, effect, retry = false) {
   const history = [{ speaker: 'mali', text: adventure.opening.text }];
   const steps = [];

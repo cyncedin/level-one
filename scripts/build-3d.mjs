@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 
+/** @satisfies {import('esbuild').BuildOptions} */
 const options = {
   bundle: true, platform: 'browser', format: 'esm', target: 'es2022',
   write: false, metafile: true, logLevel: 'silent',

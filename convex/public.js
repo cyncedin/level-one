@@ -1,4 +1,4 @@
-const places = ['market', 'cafe', 'temple'];
+const places = /** @type {const} */ (['market', 'cafe', 'temple']);
 const nonblank = value => typeof value === 'string' && value.trim().length > 0;
 
 // The game server mints the bearer ID. Accept UUIDs and URL-safe random tokens.
@@ -18,5 +18,5 @@ export function publicProgress(value) {
     if (card?.place !== place || !nonblank(card.title) || !nonblank(card.objective)) return null;
     clean.push({ place, title: card.title, objective: card.objective });
   }
-  return { id, title, cards: clean, completed: ['market'] };
+  return { id, title, cards: clean, completed: [/** @type {const} */ ('market')] };
 }

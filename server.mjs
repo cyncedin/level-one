@@ -244,6 +244,8 @@ export async function findCase(exa) {
   return { conflict, agreement, sources: [...sources.values()] };
 }
 
+/** @param {ReturnType<typeof createServices>['exa']} exa
+ *  @param {Partial<ReturnType<typeof createServices>>} [services] */
 export function gameServer(exa, { game, transcribe, speak } = {}) {
   const stream = speak && speechBridge(speak);
   // Everyone in this session gets the same case, even on concurrent requests.

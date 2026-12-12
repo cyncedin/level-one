@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.mjs",
     "test": "node --test",
+    "typecheck": "tsc --noEmit",
     "prestart": "node scripts/build-3d.mjs --if-present",
     "build:3d": "node scripts/build-3d.mjs",
     "smoke:3d": "node scripts/build-3d.mjs --smoke"
@@ -18,5 +19,10 @@
     "esbuild": "0.27.0",
     "exa-js": "^2.30.0",
     "three": "0.183.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.183.1",
+    "typescript": "5.9.3"
   }
 }
