@@ -1,0 +1,64 @@
+.talk-panel {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 max(1rem, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  box-sizing: border-box;
+  width: min(36rem, 94%);
+  max-height: min(46dvh, 100% - var(--lesson-hud-height, 8rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  color: #fff8e8;
+  background: rgb(20 25 35 / 94%);
+  border: 1px solid #ffffff38;
+  border-radius: 1rem;
+  padding: .8rem 1rem;
+  box-shadow: 0 6px 24px #0004;
+  font: 1rem/1.4 system-ui, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.talk-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.talk-panel [hidden], .talk-captions > :empty { display: none; }
+.talk-name { color: #ffd795; }
+.talk-status { flex: 1; font-size: .82rem; }
+.talk-panel :is(input, button) {
+  border-radius: .6rem;
+  padding: .5rem .75rem;
+  color: inherit;
+  background: #ffffff14;
+  border: 1px solid #ffffff36;
+  font: inherit;
+}
+.talk-panel button { cursor: pointer; font-size: .9rem; }
+.talk-panel :disabled { opacity: .55; cursor: default; }
+.talk-panel :focus-visible { outline: 2px solid #ffda91; }
+.talk-panel .talk-input { flex: 1; min-width: 0; background: #11151e; }
+.talk-panel .talk-mic {
+  flex: 1;
+  touch-action: none;
+  user-select: none;
+  background: #ffd795;
+  color: #302113;
+  font-weight: 650;
+}
+.talk-panel .talk-mic:active { background: #ffb75b; }
+.talk-captions { margin-block: .6rem; max-height: 18dvh; overflow: auto; }
+.talk-player { color: #c0cedf; font-size: .9rem; }
+.talk-reply { font-size: 1.1rem; }
+.talk-coach, .talk-evidence {
+  margin-top: .5rem;
+  padding-left: .75rem;
+  border-left: 3px solid;
+  color: #9fe5db;
+}
+.talk-evidence { color: #ffd795; }
+.talk-effect { color: #fff8e8; }
+.talk-panel form { margin: 0 0 .5rem; }
+@media (max-width: 30rem) {
+  .talk-panel { padding: .5rem; }
+  .talk-status { order: 1; flex-basis: 100%; }
+  .talk-status:empty { display: none; }
+  .talk-name { margin-right: auto; }
+}
