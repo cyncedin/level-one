@@ -1,6 +1,6 @@
 # Level One
 
-Turn a learning goal into a three-stop route through Chiang Mai. Roleplay, explain an idea or solve a problem with Mali at the night market. Your words change the café preview. The temple is a preview too.
+Choose a learning goal and walk through Chiang Mai. Practise with Mali at the night market, then try the skill again with a barista at the riverside café. Your answer to Mali changes the café challenge. The mountain temple is a landmark.
 
 ![Chiang Mai adventure map](assets/chiang-mai.png)
 
@@ -10,13 +10,19 @@ Use Node.js 22.16 or later and npm. Start from the repository root.
 
 ```sh
 npm ci
+npm run typecheck
 npm test
-PORT=3219 node --env-file-if-exists=.env.local server.mjs
+PORT=3219 npm start
 ```
 
-Open [Level One](http://127.0.0.1:3219/). You can also use `PORT=3219 npm start`. The server binds to loopback and serves the UI, audio routes, progress, illustrated map and [credited café model](assets/cafe/CREDITS.md) from one origin. Port 3218 stays free for the original demo. Tests use local HTTP and fake providers.
+Open [Level One](http://127.0.0.1:3219/) in a WebGL2 browser. `npm start` builds the local scene before starting the loopback server. If you run `node server.mjs` directly, run `npm run build:3d` first. The scene, speech, saved progress and [credited café model](assets/cafe/CREDITS.md) use the same origin.
 
-No keys are needed to play. Choose **I want to get better at saying no**, **Plan my route**, then **Meet Mali**. In the labelled **Sample adventure**, try “Maybe”, **Ask coach**, then “I can’t take the shift tonight”. The result shows your words, the consequence and a revised café mission. Without a confirmed save, keep the tab open.
+1. Select **I want to get better at saying no** and **Plan my route**. Without provider keys you get a labelled sample. Read the worked example and choose **Got it**.
+2. Walk forward with **W** to reach Mali. Use **WASD** or the arrow keys to move, drag to look around, and press **E** at the counter.
+3. Try “Maybe”, **Ask coach**, then “I can’t take the shift tonight.” The lesson fills **Learn**, **Practise** and **Apply**. The route counts one completed stop.
+4. Press **Escape** and follow the gold arrows to the right, then forward to the café. Press **E** and answer the barista. This practice keeps the route at one stop.
+
+The **2D map** option opens the illustrated route. If WebGL2 or the bundle is unavailable, the same adventure continues there. Choose **Meet Mali** to start the exchange. Without a confirmed save, keep the tab open.
 
 ## Optional services
 
@@ -32,6 +38,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 | `WHISPER_MODEL_PATH` | Absolute path to a local whisper.cpp model with English support, such as `ggml-base.en.bin`. Install `ffmpeg` and `whisper-cli` on the server’s `PATH`. |
 | `WHISPER_SERVER_PORT` | Optional local whisper.cpp server port. When set, this takes priority over per-turn `whisper-cli`. Both paths use `ffmpeg`. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Plays Mali’s approved lines. The voice override is optional. Sarah is the default English voice. |
+| `ELEVENLABS_BARISTA_VOICE_ID` | Optional second voice for the café. When blank, the barista uses the same voice as Mali. |
 | `CONVEX_URL` | Development deployment URL for saving and restoring the public map. |
 
 Each route uses its specific override first, then `XAI_MODEL`, then its default. Blank values are ignored. To try the faster model for roadmap generation too, set `XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning` and check the lesson examples and cited sources before presenting.
