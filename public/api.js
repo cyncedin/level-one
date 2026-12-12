@@ -93,6 +93,9 @@ export function createApi({ fetch: request = globalThis.fetch, onSaved, onExpire
         return { status, reply, result: { quote, effect, saved, next } };
       });
     },
+    cafe(id, requestId, text) {
+      return post('cafe', { id, requestId, text }, data => ({ reply: line(data.reply) }));
+    },
     hint(id) {
       return post('hint', { id }, data => ({ question: text(data.question) }));
     },

@@ -104,10 +104,12 @@ const byId = record({ id: text });
 export const requests = Object.freeze({
   adventures: record({ goal: text }),
   turn: record({ id: text, requestId: text, text }),
+  cafe: record({ id: text, requestId: text, text: value => value === '' ? '' : text(value) }),
   hint: byId,
   progress: byId,
   speech: record({ id: text, lineId: text }),
 });
+export const validateCafe = record({ reply: validateLine });
 export const validateHint = record({ question: text });
 export const validateTranscript = record({ text });
 export const validateError = record({ error: text });
