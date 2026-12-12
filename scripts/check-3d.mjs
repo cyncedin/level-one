@@ -214,6 +214,35 @@ async function live(envFile) {
     const start = performance.now();
     const mark = (event, ...data) => console.log(Math.round(performance.now() - start), event, ...data);
 
+    const coach = page.locator('.lesson-tip section.lesson-coach[role=status]');
+    let previousFeedback;
+    async function checkCoach(lesson, feedback, success) {
+      assert.ok(feedback?.trim(), 'The turn did not supply Coach feedback');
+      assert.ok(await coach.isVisible());
+      assert.equal(await coach.evaluate(el => el.classList.contains('lesson-success')), success);
+      assert.ok(await coach.getByText('Coach', { exact: true }).isVisible());
+      assert.ok(await coach.getByText(success ? 'Why it worked' : 'Try again', { exact: true }).isVisible());
+      assert.ok(await coach.getByText(feedback, { exact: true }).isVisible(), 'Coach missed this turn’s feedback');
+      if (previousFeedback) assert.ok(!(await coach.innerText()).includes(previousFeedback), 'Coach retained a previous turn');
+      previousFeedback = feedback;
+
+      const market = lesson.learning.steps[0];
+      const principle = coach.locator('.lesson-principle');
+      assert.ok(await principle.getByText(market.principle, { exact: true }).isVisible());
+      if (lesson.learning.research !== 'grounded') {
+        assert.match(await principle.innerText(), /Unverified/i);
+        assert.equal(await coach.locator('a').count(), 0);
+        return;
+      }
+      const link = principle.getByRole('link');
+      assert.equal(await link.count(), 1);
+      assert.ok(await link.isVisible());
+      const href = await link.getAttribute('href');
+      const source = market.sourceIndexes.map(i => lesson.sources[i]).find(s => new URL(s.url).href === href);
+      assert.ok(source && href.startsWith('https://'), 'Coach cited a source outside this lesson');
+      assert.equal(await link.textContent(), source.title);
+    }
+
     async function playback() {
       await page.waitForFunction(n => globalThis.rehearsal.ended >= n, ++plays, { timeout: 20_000 });
       const onsets = await page.evaluate(() => globalThis.rehearsal.onsets);
@@ -257,14 +286,17 @@ async function live(envFile) {
     walks.push(await move('w', 'Mali'));
     await talk('Mali');
     assert.equal(await playback(), null);
-    await speak('Mali attempt');
+    const [attempt] = await Promise.all([page.waitForResponse('**/api/turn'), speak('Mali attempt')]);
+    const retry = await attempt.json();
+    assert.equal(retry.status, 'playing');
     assert.ok(/\bmaybe\b/i.test(await read('.talk-player')));
-    assert.ok((await read('.lesson-tip [role=status]')).includes('Try again'));
+    await checkCoach(adventure, retry.feedback, false);
     await progress(2, 0);
     await hint();
     const [win] = await Promise.all([page.waitForResponse('**/api/turn'), speak('Mali refusal')]);
-    const { result } = await win.json();
+    const { result, feedback } = await win.json();
     assert.ok(result?.saved, 'No confirmed save');
+    await checkCoach(adventure, feedback ?? result.effect, true);
     await progress(3, 1);
     const debrief = await read('.lesson-tip');
     assert.ok(debrief.includes(result.quote) && debrief.includes(result.effect));
@@ -277,13 +309,16 @@ async function live(envFile) {
     await talk('Barista');
     assert.equal(await playback(), null);
     const greeting = await read('.talk-reply');
+    assert.equal(await coach.textContent(), '', 'A greeting must not repeat Mali’s feedback');
     await progress(3, 1);
     assert.match(await read('.talk-practice'), /Your goal.*Decline/);
     assert.equal(await read('.talk-practice'), 'Your goal · ' + await read('.world-objective'));
     assert.ok(!greeting.includes('[Sample]'), 'Café opening fell back to a sample');
     assert.ok(/clos(e|ing)/i.test(greeting), 'Café opening missed the closing request');
     const [cafe] = await Promise.all([page.waitForResponse('**/api/cafe'), speak('Barista')]);
-    assert.equal((await cafe.json()).practice.state, 'complete');
+    const { practice } = await cafe.json();
+    assert.equal(practice.state, 'complete');
+    await checkCoach(adventure, practice.feedback, true);
     assert.ok(/\b(no|cannot|can['’]t)\b/i.test(await read('.talk-player')), 'Check café transcription');
     const response = await read('.talk-reply');
     assert.ok(response && response !== greeting && !response.includes('[Sample]'));
@@ -309,12 +344,14 @@ async function live(envFile) {
     assert.equal(saved.cards[1].objective, objective, 'Revised café changed on reload');
     await progress(3, 2);
     assert.equal(await page.locator('.lesson-tip blockquote').count(), 0);
+    assert.equal(await coach.textContent(), '');
     const total = performance.now() - start;
     mark('cold restore (total ms)', Math.round(total));
 
     await button('New goal').click();
     const second = await plan('Explain why iron rusts');
     assert.equal(second.mode, 'live');
+    assert.equal(await coach.textContent(), '');
     assert.ok((await read('.lesson-tip')).includes('Unverified') && !second.sources.length);
     assert.match(await read('.world-objective'), /rust|oxid|corro/i);
     assert.ok(await page.evaluate(() => !localStorage.getItem('level-one.resume')));
@@ -326,9 +363,11 @@ async function live(envFile) {
     await page.locator('.talk-input').fill(
       'Iron reacts with oxygen and water to form iron oxide. That is why a wet iron nail left in the air rusts.');
     const [answer] = await Promise.all([page.waitForResponse('**/api/turn'), button('Send').click()]);
-    assert.ok((await answer.json()).result?.saved, 'Second topic did not earn a saved first-try win');
+    const typed = await answer.json();
+    assert.ok(typed.result?.saved, 'Second topic did not earn a saved first-try win');
     await page.locator('.lesson-hud [aria-valuenow="3"]').waitFor();
     await progress(3, 1);
+    await checkCoach(second, typed.feedback ?? typed.result.effect, true);
     mark('typed first-try win');
     assert.ok(walks.every(w => w.fps >= 30) && latencies.every(ms => ms < 2500) && total <= 160_000,
       'Rehearsal exceeded a performance target');

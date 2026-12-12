@@ -65,9 +65,32 @@
 .lesson-tip small { color: #ffda89; font-size: 14px; }
 .lesson-tip summary, .lesson-tip a { padding: 5px 0; color: #9be6da; cursor: pointer; }
 .lesson-tip a { display: block; text-decoration: underline; }
-.lesson-tip section:not(:empty) {
-  border-left: 3px solid #ffda89;
+.lesson-coach:not(:empty) {
+  border-left: 3px solid var(--verdict, #ffda89);
   padding-left: 10px;
+}
+.lesson-coach > small {
+  display: inline-block;
+  margin-right: .6rem;
+  color: #cadde5;
+  font-weight: 650;
+}
+.lesson-coach > strong { color: var(--verdict, #ffda89); }
+.lesson-success { --verdict: #82edac; }
+.lesson-tip .lesson-coach p { margin: .25rem 0 .45rem; }
+.lesson-principle {
+  border-top: 1px solid #ffffff30;
+  padding-top: .4rem;
+  color: #e1edf1;
+  font-size: 14px;
+}
+.lesson-principle small { color: #cadde5; }
+.lesson-principle a { padding: 0 0 .2rem; text-underline-offset: 2px; }
+.lesson-hud .lesson-debrief {
+  background: #324856;
+  color: white;
+  margin-bottom: .4rem;
+  font-size: 14px;
 }
 
 @media (max-width: 960px) {

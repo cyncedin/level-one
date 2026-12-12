@@ -1,6 +1,6 @@
 .world {
   --inset: clamp(12px, 1.5vw, 24px);
-  --guide: clamp(18rem, 25vw, 22rem);
+  --guide: clamp(18rem, 27vw, 23rem);
   --ink: #10252ff2;
   --edge: #ffda8940;
   --gold: #ffda89;
@@ -59,8 +59,9 @@
   box-shadow: none;
 }
 .world .lesson-tip { max-height: min(42dvh, 22rem); }
-.world .lesson-tip p { margin-bottom: .65rem; }
-.world .lesson-tip section:not(:empty) { margin-bottom: .75rem; }
+.world .lesson-tip:has(.lesson-coach:not(:empty)) { max-height: min(52dvh, 26rem); }
+/* The revised café objective is already pinned in the world mission. */
+.world .lesson-next { display: none; }
 
 .world-actions {
   top: var(--inset);
