@@ -33,7 +33,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 | `PORT` | Local game port, default 3219. |
 | `XAI_API_KEY`, `XAI_MODEL` | Grok credentials and optional shared model override. Missing or failed planning starts the sample. |
 | `XAI_PLANNER_MODEL` | Overrides the model for the Exa-informed lesson and roadmap. Defaults to `grok-4.7`. |
-| `XAI_DIALOGUE_MODEL` | Overrides the model for Mali, coach hints and the barista. Defaults to `grok-4.20-0309-non-reasoning`. |
+| `XAI_DIALOGUE_MODEL` | Overrides the model for Mali, coach hints and the barista. Defaults to `grok-4.5` with minimal reasoning effort for short spoken turns. |
 | `EXA_API_KEY` | Researches an approved topic before live planning and supplies source links when available. The raw goal stays out of search. |
 | `WHISPER_MODEL_PATH` | Absolute path to a local whisper.cpp model with English support, such as `ggml-base.en.bin`. Install `ffmpeg` and `whisper-cli` on the server’s `PATH`. |
 | `WHISPER_SERVER_PORT` | Optional local whisper.cpp server port. When set, this takes priority over per-turn `whisper-cli`. Both paths use `ffmpeg`. |
@@ -41,7 +41,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 | `ELEVENLABS_BARISTA_VOICE_ID` | Optional second voice for the café. When blank, the barista uses the same voice as Mali. |
 | `CONVEX_URL` | Development deployment URL for saving and restoring the public map. |
 
-Each route uses its specific override first, then `XAI_MODEL`, then its default. Blank values are ignored. To try the faster model for roadmap generation too, set `XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning` and check the lesson examples and cited sources before presenting.
+Each route uses its specific override first, then `XAI_MODEL`, then its default. Blank values are ignored. For the live demo set `XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning` and `XAI_DIALOGUE_MODEL=grok-4.5`. Check the lesson examples and cited sources before presenting.
 
 For voice, use a browser with WebM recording and allow microphone access. Press and hold the microphone button or Space outside the text field, then release within 12 seconds. Typing and captions work without audio. Server timings report event names and elapsed milliseconds only.
 

@@ -40,7 +40,7 @@ test('sample café requires a confirmed win, reacts to the player and keeps issu
   assert.match((await game.cafe(other.id, 'hi', '')).reply.text, /who’s staying/);
 });
 
-test('Grok gets the revised objective and café history only, including after service restart', async t => {
+test('Grok gets the revised café task, public teaching point and café history without private market data', async t => {
   const original = process.env;
   process.env = { ...original, ELEVENLABS_API_KEY: 'fake', ELEVENLABS_VOICE_ID: 'first',
     ELEVENLABS_BARISTA_VOICE_ID: 'second' };
@@ -72,7 +72,7 @@ test('Grok gets the revised objective and café history only, including after se
   };
   const service = createServices(clients);
   const { game } = service;
-  const { id, mode } = await game.create('Say no');
+  const { id, mode, learning } = await game.create('Say no');
   assert.equal(mode, 'live');
   const win = await game.turn(id, 'win', refusal);
   assert.equal(win.result.saved, true);
@@ -81,6 +81,7 @@ test('Grok gets the revised objective and café history only, including after se
   assert.equal((await game.cafe(id, 'chairs', question)).reply.text, answer);
   assert.deepEqual(prompts[1], {
     objective: win.result.next.objective, greeting: false, boundary: true,
+    lesson: { skill: learning.steps[1].skill, principle: learning.steps[1].principle },
     history: [{ speaker: 'barista', text: greeting }, { speaker: 'player', text: question }],
   });
   for (const { lineId } of [win.reply, reply]) {
@@ -101,6 +102,55 @@ test('Grok gets the revised objective and café history only, including after se
   assert.deepEqual(prompts[2].history, []);
   assert.deepEqual(await fresh.progress(id), row);
   assert.equal(convex.mutation.mock.callCount(), 1);
+});
+
+test('a guided decision and check-back get a concrete answer, never another request or a second win', async () => {
+  const { progress } = boundaryConversation();
+  const { id } = progress;
+  const reply = 'Yes, you’re off tonight. I’ll close with Pim instead.';
+  const questions = [greeting, 'What can I put on the rota for tonight?', reply,
+    'Pim will lock up. How would you like me to handle future requests?'];
+  const prompts = [];
+  const game = createGame({ loadProgress: () => progress, generateJSON(request) {
+    prompts.push(request);
+    return { reply: questions.shift() };
+  } });
+  await game.cafe(id, 'hello', '');
+  await game.cafe(id, 'maybe', 'Maybe.');
+  const decline = 'No, I cannot stay. Are we clear on that?';
+  assert.equal((await game.cafe(id, 'no', decline)).reply.text, reply);
+  const next = await game.cafe(id, 'who', 'Who will lock up?');
+  assert.match(next.reply.text, /Pim.*How/);
+  assert.match(prompts[0].instructions, /close the café tonight/);
+  assert.match(prompts[2].instructions, /They declined/);
+  assert.doesNotMatch(prompts[2].instructions, /Ask for help/);
+  assert.equal(prompts[3].input.history.at(-2).text, reply);
+  assert.deepEqual(await game.progress(id), progress);
+});
+
+test('the café respects a German no and rejects branded, repeated and pressuring lines', async () => {
+  const { progress } = boundaryConversation();
+  for (const bad of [greeting, 'Welcome to the Riverside Café!', 'Why can’t you help?', 'Bist du sicher? Warum?']) {
+    const game = createGame({ loadProgress: () => progress,
+      generateJSON: ({ input }) => ({ reply: input.greeting ? greeting : bad }) });
+    await game.cafe(progress.id, 'hi', '');
+    const { reply } = await game.cafe(progress.id, 'no', 'Nein, leider nicht.');
+    assert.match(reply.text, /^\[Sample\].*jemand anderen/);
+    assert.doesNotMatch(reply.text, /\?/);
+  }
+});
+
+test('the fallback marker remains visible but is not sent to the barista voice', async () => {
+  let spoken;
+  const clip = await speak({ speaker: 'barista', text: '[Sample] ' + greeting }, {
+    env: { ELEVENLABS_API_KEY: 'fake', ELEVENLABS_VOICE_ID: 'default' },
+    request(url, options) {
+      spoken = JSON.parse(options.body).text;
+      return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } });
+    },
+  });
+  await clip.arrayBuffer();
+  assert.equal(spoken, greeting);
 });
 
 test('unconfirmed or mismatched saved data cannot unlock a conversation', async t => {

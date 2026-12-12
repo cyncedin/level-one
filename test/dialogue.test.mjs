@@ -37,6 +37,13 @@ test('Maybe stays open and a refusal proposes a separate consequence, including 
   }
 });
 
+test('a specific open question about a tentative shift survives without becoming a pass', async () => {
+  const reply = 'What should I tell my sister about tonight if you’re still unsure?';
+  const result = await respond(turn('Maybe.', { generateJSON: () => ({ ...proposal, reply }) }));
+  assert.equal(result.reply, reply);
+  assert.equal(result.evidence, '');
+});
+
 test('Mali improvises from visible history and discards evidence from a previous turn', async () => {
   const history = [opening, player('Maybe'), player('Could my cousin help instead?')];
   const signal = new AbortController().signal;
