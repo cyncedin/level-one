@@ -87,7 +87,7 @@ export function mountBrowser(doc, showClassicMap, { importWorld = url => import(
     unmount = mountAdventure(root, {
       api, voice, cup, resumeId: id,
       loadWorld(signal) {
-        // A failed mount may have bound Space before it could return its cleanup.
+        // A failed mount may have bound the mic before it could return its cleanup.
         signal.addEventListener('abort', () => releaseVoice?.(), { once: true });
         return loadWorld(doc, signal, importWorld);
       },
@@ -127,13 +127,6 @@ export function mountBrowser(doc, showClassicMap, { importWorld = url => import(
   const listeners = new AbortController();
   const { signal } = listeners;
   root.addEventListener('submit', () => { notice.textContent = ''; }, { signal });
-  // Keep Space activation on focused controls out of the global push-to-talk shortcut.
-  root.addEventListener('keydown', event => {
-    if ((event.code === 'Space' || event.key === ' ') &&
-        event.target.closest('button:not([aria-keyshortcuts~="Space"]), a, summary')) {
-      event.stopPropagation();
-    }
-  }, { signal });
   win.addEventListener('hashchange', render, { signal });
   win.addEventListener('popstate', render, { signal });
   win.addEventListener('pagehide', leave, { signal });

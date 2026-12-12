@@ -1,3 +1,5 @@
+import { micLabel, micStatus } from './voice.js'
+
 const places = ['Market', 'Café', 'Temple']
 const examples = [
   'I want to get better at saying no',
@@ -336,10 +338,10 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   function muteButton() {
     const mute = button(muted ? 'Unmute' : 'Mute', () => {
       muted = !muted
-      voice.setMuted?.(muted)
-      if (muted) {
-        voice.stop()
-        if (!busy) status.replaceChildren()
+      if (voice.setMuted) voice.setMuted(muted)
+      else if (muted) voice.stop()
+      if (muted && !busy && status.textContent === 'Loading audio…') {
+        status.replaceChildren()
       }
       mute.textContent = muted ? 'Unmute' : 'Mute'
     })
@@ -366,8 +368,8 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     log.setAttribute('role', 'log')
     const hint = div('adv-hint')
     hint.setAttribute('aria-live', 'polite')
-    const mic = button('Hold to talk · Space', null, 'adv-mic')
-    mic.setAttribute('aria-keyshortcuts', 'Space')
+    const mic = button(micLabel, null, 'adv-mic')
+    mic.setAttribute('aria-keyshortcuts', 'Alt')
     const mute = muteButton()
     const coach = button('Ask coach', () => {
       voice?.stop?.()
@@ -382,15 +384,16 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       element('p', '', cards[0].objective), log, hint, form, controls)
     function state(value) {
       if (current !== generation || busy) return
+      if (micAvailable) mic.disabled = value === 'transcribing'
       status.textContent = ({
-        listening: 'Listening…', transcribing: 'Transcribing…', speaking: 'Speaking…',
+        ...micStatus, speaking: 'Speaking…',
         unavailable: 'Audio unavailable. You can type your reply.',
       })[value] || ''
     }
     let micAvailable = false
     if (voice?.bind) {
       try {
-        unbind = voice.bind(mic, send, state)
+        unbind = voice.bind(mic, text => send(text, true), state)
         micAvailable = !mic.disabled
       }
       catch { mic.disabled = true; state('unavailable') }
@@ -408,14 +411,14 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       play(id, line)
     }
     let pending
-    function send(text) {
+    function send(text, spoken = false) {
       if (current !== generation || busy || !text.trim()) return
       voice?.stop?.()
       if (pending?.text !== text) pending = { text, requestId: crypto.randomUUID() }
       const { requestId } = pending
       run('Thinking…', () => api.turn(id, requestId, text), turn => {
         pending = undefined
-        input.value = ''
+        if (!spoken) input.value = ''
         hint.replaceChildren()
         if (turn.status === 'completed') {
           route(adventure, turn.result, false, turn.reply)

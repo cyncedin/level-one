@@ -1,14 +1,22 @@
 const WEBM = 'audio/webm';
 const MAX_BYTES = 2_000_000;
 const MAX_MS = 12_000;
+const OPTION_HOLD_MS = 180;
+const TRANSCRIBE_MS = 15_000;
+
+export const micLabel = 'Hold to talk · Option (Alt)';
+export const micStatus = {
+  opening: 'Allow the mic if asked. Keep holding…',
+  listening: 'Listening…',
+  transcribing: 'Transcribing…',
+  short: 'Hold again until you see Listening, then speak and release.',
+  denied: 'Mic unavailable. Allow microphone access, then hold again or type.',
+  micError: 'Mic unavailable. Check your mic, then hold again or type.',
+  retry: 'Couldn’t transcribe. Hold again and speak, or type your reply.',
+};
 
 function stopTracks(stream) {
   for (const track of stream?.getTracks() ?? []) track.stop();
-}
-
-function isTyping(target) {
-  return target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(target?.tagName)
-    || target?.closest?.('[role="textbox"], [contenteditable="true"]');
 }
 
 // Play complete MP3 frames as they arrive. A SourceBuffer accepts one append
@@ -45,6 +53,7 @@ export function createVoice({ transcribe, speech }) {
   let active;
   let muted = false;
   let unbind;
+  let holdTimer;
   /** @type {(state: string, timing?: {startedAt: number, latencyMs: number}) => void} */
   let report = () => {};
 
@@ -69,7 +78,13 @@ export function createVoice({ transcribe, speech }) {
     report(state);
   }
 
+  function cancelHold() {
+    clearTimeout(holdTimer);
+    holdTimer = undefined;
+  }
+
   function stop() {
+    cancelHold();
     finish(active);
   }
 
@@ -112,7 +127,7 @@ export function createVoice({ transcribe, speech }) {
 
   async function send(turn, onText) {
     if (turn !== active || turn.sent) return;
-    if (!turn.released || !turn.bytes) return finish(turn, 'unavailable');
+    if (!turn.released || !turn.bytes) return finish(turn, 'retry');
     turn.sent = true;
     const blob = new Blob(turn.chunks, { type: WEBM });
     let text;
@@ -120,45 +135,48 @@ export function createVoice({ transcribe, speech }) {
       const result = await transcribe(blob, turn.controller.signal);
       text = result.text.trim();
     } catch {
-      return finish(turn, 'unavailable');
+      return finish(turn, 'retry');
     }
     if (turn !== active) return;
-    finish(turn, text ? 'idle' : 'unavailable');
+    finish(turn, text ? 'idle' : 'retry');
     if (text) onText(text);
   }
 
   function release(source) {
     const turn = active;
     if (turn?.kind !== 'capture' || turn.source !== source || turn.released) return;
-    if (!turn.recorder) return stop();
+    if (!turn.recorder) return finish(turn, 'short');
     turn.released = true;
     report('transcribing');
     endCapture(turn);
+    turn.timer = setTimeout(() => finish(turn, 'retry'), TRANSCRIBE_MS);
   }
 
   async function record(source, onText) {
-    if (active?.kind === 'capture' && !active.released) return;
+    // A release owns its transcription until it completes or is explicitly cancelled.
+    if (active?.kind === 'capture') return;
     stop();
     const turn = {
       kind: 'capture', source, controller: new AbortController(), chunks: [], bytes: 0,
     };
     active = turn;
     try {
-      if (!MediaRecorder.isTypeSupported(WEBM)) return finish(turn, 'unavailable');
+      if (!MediaRecorder.isTypeSupported(WEBM)) return finish(turn, 'micError');
+      report('opening');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (turn !== active) return stopTracks(stream);
       turn.stream = stream;
       for (const track of stream.getTracks()) {
         track.onended = () => {
-          if (!turn.released) finish(turn, 'unavailable');
+          if (!turn.released) finish(turn, 'micError');
         };
       }
       const recorder = turn.recorder = new MediaRecorder(stream, { mimeType: WEBM });
-      recorder.onerror = () => finish(turn, 'unavailable');
+      recorder.onerror = () => finish(turn, 'micError');
       recorder.ondataavailable = ({ data }) => {
         if (turn !== active || turn.sent || !data.size) return;
         turn.bytes += data.size;
-        if (turn.bytes > MAX_BYTES) return finish(turn, 'unavailable');
+        if (turn.bytes > MAX_BYTES) return finish(turn, 'retry');
         turn.chunks.push(data);
       };
       recorder.onstop = () => send(turn, onText);
@@ -167,26 +185,44 @@ export function createVoice({ transcribe, speech }) {
         if (active === turn) release(source);
       }, MAX_MS);
       report('listening');
-    } catch {
-      finish(turn, 'unavailable');
+    } catch (error) {
+      finish(turn, error?.name === 'NotAllowedError' ? 'denied' : 'micError');
     }
   }
 
   function bind(button, onText, onState) {
     unbind?.();
-    report = onState;
+    const label = button.textContent;
+    report = (state, ...details) => {
+      button.textContent = state === 'listening' ? 'Release to send' : label;
+      onState(state, ...details);
+    };
     const listeners = new AbortController();
     const listen = (target, name, fn) =>
       target.addEventListener(name, fn, { signal: listeners.signal });
-    const space = event => event.code === 'Space' || event.key === ' ';
+    const option = event => event.key === 'Alt' || event.code === 'AltLeft' || event.code === 'AltRight';
     listen(window, 'keydown', event => {
-      if (!space(event) || isTyping(event.target) || event.defaultPrevented ||
-          event.altKey || event.ctrlKey || event.metaKey || button.disabled) return;
+      if (event.key === 'Escape') return stop();
+      if (!option(event) || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
+          event.key === 'AltGraph' || event.getModifierState?.('AltGraph') || event.defaultPrevented) {
+        cancelHold();
+        if (active?.source === 'alt' && !active.released) stop();
+        return;
+      }
+      if (button.disabled || event.repeat || holdTimer != null || active?.kind === 'capture') return;
       event.preventDefault();
-      if (!event.repeat) record('space', onText);
+      // Leave ordinary Option shortcuts alone, including word navigation in a draft.
+      holdTimer = setTimeout(() => {
+        holdTimer = undefined;
+        if (!button.disabled) record('alt', onText);
+      }, OPTION_HOLD_MS);
     });
     listen(window, 'keyup', event => {
-      if (space(event)) release('space');
+      if (!option(event)) return;
+      if (holdTimer != null) {
+        cancelHold();
+        report('short');
+      } else release('alt');
     });
     listen(button, 'pointerdown', event => {
       if (event.button !== 0 || event.isPrimary === false || button.disabled) return;

@@ -1,3 +1,5 @@
+import { micLabel, micStatus } from '../public/voice.js';
+
 // world.js imports talk.css alongside the other scene styles.
 export function mountTalk({ root, api, voice, adventure, onState, onComplete, onExit, onEvaluated, onPractice }) {
   const doc = root.ownerDocument;
@@ -61,8 +63,8 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     const send = element('button', 'send', 'Send');
     form.append(input, send);
     const controls = element('div', 'row');
-    const mic = element('button', 'mic', 'Hold to talk · Space');
-    mic.setAttribute('aria-keyshortcuts', 'Space');
+    const mic = element('button', 'mic', micLabel);
+    mic.setAttribute('aria-keyshortcuts', 'Alt');
     const hint = element('button', 'hint', 'Ask coach');
     const retry = element('button', 'retry', 'Retry greeting');
     controls.append(mic, market ? hint : retry);
@@ -73,7 +75,7 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
 
     const events = new AbortController();
     const view = active = { npc, panel, input, events, chat, render, unbind: null };
-    let micAvailable = true;
+    let micAvailable = false;
     function exit() {
       if (active !== view) return;
       close();
@@ -112,9 +114,9 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
 
     function voiceState(state) {
       if (active !== view || chat.busy) return;
-      const labels = { listening: 'Listening…', transcribing: 'Transcribing…',
-        speaking: 'Speaking', unavailable: 'Audio unavailable. Captions are on.' };
+      const labels = { ...micStatus, speaking: 'Speaking', unavailable: 'Audio unavailable. Captions are on.' };
       const states = { listening: 'listen', transcribing: 'think', speaking: 'speak' };
+      if (micAvailable && chat.line && !chat.done) mic.disabled = state === 'transcribing';
       status.textContent = labels[state] ?? '';
       onState(npc, states[state] ?? 'idle');
     }
@@ -197,8 +199,25 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     };
     hint.onclick = () => request('hint');
     retry.onclick = () => request('greeting', '');
+    async function submitVoice(text) {
+      if (active !== view) return;
+      const draft = input.value;
+      const editing = doc.activeElement === input;
+      const { selectionStart, selectionEnd, selectionDirection } = input;
+      await submit(text);
+      if (disposed) return;
+      // A spoken turn is independent of an unfinished typed reply, even across a revisit.
+      if (draft) {
+        chat.draft = draft;
+        if (active?.chat === chat) active.input.value = draft;
+      }
+      if (editing && active === view && !input.disabled && doc.activeElement === doc.body) {
+        input.focus({ preventScroll: true });
+        if (draft) input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+      }
+    }
     try {
-      view.unbind = voice.bind(mic, submit, voiceState);
+      view.unbind = voice.bind(mic, submitVoice, voiceState);
       micAvailable = !mic.disabled;
     } catch {
       micAvailable = false;
