@@ -115,6 +115,23 @@ test('absent, rejected, unrelated and unsupported evidence cannot verify a lesso
   }
 });
 
+test('uncited steps still require worked examples at every stop', async () => {
+  for (const [index, field, placeholder] of [
+    [0, 'example', ''], [1, 'example', '[]'], [2, 'example', '[        ]'],
+    [1, 'principle', ''], [2, 'principle', '[]'], [1, 'skill', '[]'],
+  ]) {
+    const plan = draft();
+    plan.adventure.learning.steps[index][field] = placeholder;
+    await assert.rejects(planAdventure({ goal, generateJSON: () => plan }), /Adventure unavailable/);
+  }
+  const { adventure } = await planAdventure({ goal, generateJSON: () => draft() });
+  assert.equal(adventure.learning.research, 'unverified');
+  for (const step of adventure.learning.steps) {
+    assert.deepEqual(step.sourceIndexes, []);
+    assert.ok(step.example.includes(' '));
+  }
+});
+
 test('a timed out search allows an unverified plan and a fresh retry', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let calls = 0;
