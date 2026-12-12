@@ -7,11 +7,16 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prestart": "node scripts/build-3d.mjs --if-present",
+    "build:3d": "node scripts/build-3d.mjs",
+    "smoke:3d": "node scripts/build-3d.mjs --smoke"
   },
   "dependencies": {
     "@google/model-viewer": "4.4.0",
     "convex": "1.51.2",
-    "exa-js": "^2.30.0"
+    "esbuild": "0.27.0",
+    "exa-js": "^2.30.0",
+    "three": "0.183.2"
   }
 }
