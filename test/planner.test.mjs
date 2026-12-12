@@ -79,6 +79,44 @@ for (const example of examples) {
   });
 }
 
+test('display copy drops standalone citations while the lesson keeps its indexed evidence', async () => {
+  const plan = draft();
+  const source = { title: 'Guide', url: 'https://example.org/guide' };
+  const principle = 'Assertive communication makes decisions clear.';
+  const research = () => ({ notes: [principle], sources: [source] });
+  plan.adventure.opening.text += ' (0)';
+  plan.adventure.cards[0].objective += ' [0]';
+  plan.privateBrief.guided.objective += ' (0)';
+  plan.adventure.learning = { steps: plan.adventure.cards.map(({ place }) => ({
+    place, skill: '(0) Clear answers', principle: 'Assertive communication makes decisions clear (0).',
+    example: 'A direct answer lets a friend arrange a ride. (0)', sourceIndexes: [0],
+  })) };
+  const { adventure, privateBrief } = await planAdventure({ goal: examples[0].goal, research, generateJSON: () => plan });
+  assert.equal(adventure.opening.text, examples[0].opening);
+  assert.equal(adventure.cards[0].objective, examples[0].objectives[0]);
+  assert.equal(privateBrief.guided.objective, examples[0].guided);
+  assert.deepEqual(adventure.sources, [source]);
+  assert.equal(adventure.learning.research, 'grounded');
+  for (const step of adventure.learning.steps) {
+    assert.equal(step.skill, 'Clear answers');
+    assert.equal(step.principle, principle);
+    assert.equal(step.example, 'A direct answer lets a friend arrange a ride.');
+    assert.deepEqual(step.sourceIndexes, [0]);
+  }
+});
+
+test('numbers in calculations, indexes and coordinates survive citation cleanup', async () => {
+  const plan = draft(examples[1]);
+  const values = ['f(0) = (0) + 1.', 'Start at (0, 1) and add 10%.', 'Read data[0] at time (10).'];
+  plan.adventure.learning = { steps: plan.adventure.cards.map(({ place }, i) => ({
+    place, skill: 'Read values', principle: 'Use a consistent scale.', example: values[i], sourceIndexes: [],
+  })) };
+  const { adventure } = await planAdventure({ goal: examples[1].goal, generateJSON: () => plan });
+  assert.deepEqual(adventure.learning.steps.map(step => step.example), values);
+  plan.adventure.learning.steps[0].principle = '(0)';
+  await assert.rejects(planAdventure({ goal: examples[1].goal, generateJSON: () => plan }), /Adventure unavailable/);
+});
+
 test('ambiguous private goals skip research, and unavailable research is optional', async () => {
   const research = test.mock.fn(async () => { throw new Error('private'); });
   for (const goal of ['Help me with Alex at 7 tomorrow.', examples[0].goal]) {

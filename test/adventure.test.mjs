@@ -63,6 +63,25 @@ function setup(t, api, options = {}) {
   return { root, doc, click, enter, find }
 }
 
+test('Plan my route starts the prefilled demo in one click and an example can replace it', async t => {
+  const create = t.mock.fn(async () => adventure)
+  const { find, click } = setup(t, { create })
+  const goal = "I'm trying to learn to say no"
+  assert.equal(find('input').value, goal)
+  assert.equal(find('.adv-primary').textContent, 'Plan my route')
+  assert.equal(create.mock.callCount(), 0)
+  find('form').onsubmit({ preventDefault() {} })
+  await settle()
+  assert.equal(create.mock.callCount(), 1)
+  assert.deepEqual(create.mock.calls[0].arguments, [goal])
+  await click('New goal')
+  await click('Calculate a 25% discount')
+  assert.equal(find('input').value, 'Calculate a 25% discount')
+  find('form').onsubmit({ preventDefault() {} })
+  await settle()
+  assert.deepEqual(create.mock.calls[1].arguments, ['Calculate a 25% discount'])
+})
+
 test('typed route keeps coaching separate and revises only the café after success', async t => {
   let searches = 0
   const { root, click, enter, find } = setup(t, {

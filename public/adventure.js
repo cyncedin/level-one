@@ -191,6 +191,11 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       nav.prepend(div('adv-modes', walk, map))
     }
     const { form, input, submit } = entry('Your learning goal', 'Plan my route', plan)
+    input.value = "I'm trying to learn to say no"
+    input.onfocus = () => {
+      input.select()
+      input.onfocus = null
+    }
     function plan(text) {
       if (!nav.querySelector('.adv-reset')) nav.prepend(button('Reset', reset, 'adv-reset'))
       const create = async () => checkedAdventure(await api.create(text))
