@@ -43,10 +43,14 @@ h1 {
 }
 h2 { margin-bottom: .75rem; letter-spacing: -.04em; }
 .hero p:last-child { max-width: 44ch; margin-bottom: 0; font-size: 1.125rem; }
-.board { padding-block: 1.5rem 3rem; border-top: 1px solid var(--line); }
+main:has(#game:not([hidden])) .hero { padding-block: 1.25rem .25rem; }
+main:has(#game:not([hidden])) h1 { font-size: clamp(2rem,4vw,3rem); max-width: none; }
+.scoreboard dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.message p { margin: 0; }
+.board { padding-block: 1rem; border-top: 1px solid var(--line); }
 .scoreboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .score { border: 1px solid var(--line); padding: .75rem 1rem; }
-.message { padding: 1rem; margin-block: 1rem; background: #f5f5f5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message { padding: 1rem; margin-block: 1rem; background: #f5f5f5; overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
 .button {
   display: inline-flex;

@@ -6,7 +6,9 @@ const elements = Object.fromEntries(
   ].map(id => [id, document.getElementById(id)]),
 );
 
-const input = elements['turn-text'];
+const input = /** @type {HTMLInputElement} */ (elements['turn-text']);
+const send = /** @type {HTMLButtonElement} */ (elements.send);
+const invite = /** @type {HTMLAnchorElement} */ (elements.invite);
 let credentials;
 let state;
 let sending = false;
@@ -41,8 +43,8 @@ function setText(element, value) {
 
 function updateComposer() {
   input.disabled = sending;
-  elements.send.disabled = sending || !input.value.trim();
-  elements.send.textContent = sending ? 'Sending…' : 'Send';
+  send.disabled = sending || !input.value.trim();
+  send.textContent = sending ? 'Sending…' : 'Send';
 }
 
 function render(next) {
@@ -53,7 +55,7 @@ function render(next) {
   setText(elements.status, waiting
     ? 'Waiting for player 2 to join'
     : finished ? 'Match complete' : 'Match in progress');
-  elements.invite.hidden = !waiting || state.seat !== 1;
+  invite.hidden = !waiting || state.seat !== 1;
   elements.game.hidden = waiting;
   elements.composer.hidden = state.phase !== 'playing';
   elements.result.hidden = !finished;
@@ -63,15 +65,15 @@ function render(next) {
   elements['opponent-turns'].textContent = state.opponentTurns ?? 0;
   setText(elements.discovery, state.discovered
     ? state.edge
-      ? 'Coin flip advantage. Mali needs pickup at 8 pm or later.'
-      : 'Constraint discovered. Mali needs pickup at 8 pm or later.'
+      ? 'Coin flip advantage. Mali needs pickup after 8 pm.'
+      : 'Constraint discovered. Mali needs pickup after 8 pm.'
     : 'Ask Mali what matters to her about this sale.');
   setText(elements.reply, state.reply || 'Mali is ready to talk.');
 
   if (finished) {
     const winner = state.winner === state.seat ? 'You' : `Player ${state.winner}`;
-    elements.outcome.textContent = `${winner} won!`;
-    elements.debrief.textContent = `${winner} bought Mali’s bag for 600 baht. Asking about pickup timing revealed what mattered to Mali and made a precise offer possible.`;
+    elements.outcome.textContent = winner === 'You' ? 'You won!' : `${winner} won`;
+    elements.debrief.textContent = `${winner} bought Mali’s bag for 600 baht. Mali needed pickup after 8 pm. Agreeing to her timing closed the deal.`;
     elements.outcome.focus();
   }
 }
@@ -121,7 +123,7 @@ async function start() {
     const room = decodeURIComponent(location.hash.slice(1));
     const initial = room ? await request('join', { room }) : await request('create');
     credentials = { room: initial.room || room, token: initial.token };
-    elements.invite.href = `/match#${encodeURIComponent(credentials.room)}`;
+    invite.href = `/match#${encodeURIComponent(credentials.room)}`;
     render(initial.phase ? initial : await request('status', credentials));
     updateComposer();
     if (state.phase !== 'finished') setTimeout(poll, 800);
