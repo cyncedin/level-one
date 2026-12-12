@@ -17,10 +17,12 @@ PORT=3219 npm start
 
 Open [Level One](http://127.0.0.1:3219/) in a WebGL2 browser. `npm start` builds the local scene before starting the loopback server. If you run `node server.mjs` directly, run `npm run build:3d` first. The scene, speech, saved progress and [credited café model](assets/cafe/CREDITS.md) use the same origin.
 
-1. Select **I want to get better at saying no** and **Plan my route**. Without provider keys you get a labelled sample. Read the worked example and choose **Got it**.
-2. Walk forward with **W** to reach Mali. Use **WASD** or the arrow keys to move, drag to look around, and press **E** at the counter.
-3. Try “Maybe”, **Ask coach**, then “I can’t take the shift tonight.” The lesson fills **Learn**, **Practise** and **Apply**. The route counts one completed stop.
-4. Press **Escape** and follow the gold arrows to the right, then forward to the café. Press **E** and read **Your goal**. Give the barista a clear answer. **Practice complete** ends the conversation. After three unresolved attempts the exercise ends without a win. Press **Escape** to walk again. Café practice keeps the route at one stop.
+1. **3D walk** starts with “I'm trying to learn to say no” filled in. Click **Plan my route** once or edit the goal first. Read the example, check **Sources** on a researched lesson and choose **Got it**. Without provider keys you get a labelled sample.
+2. Hold **W** to reach Mali at the red stall. Press **E** at the counter. Use **WASD** or the arrow keys to walk and drag to look around.
+3. Try “I wish I could, but unfortunately I can’t.” **Coach** explains how the opening softens the answer and shows the lesson principle with its source when available. Reply “No, I cannot take the shift tonight.” The green **Why it worked** panel explains the result. The market lesson fills **Learn**, **Practise** and **Apply** to **3/3**. The journey moves from **0/2** to **1/2**.
+4. Press **Esc** and follow the gold arrows right, then forward to the café. Press **E** and read **Your goal**. Say “No, I can’t help close tonight.” **Journey Complete!** shows **2/2** and the arrows disappear. Press **Esc** to walk or choose **New goal**.
+
+Each character can push back once on a vague refusal. After three unresolved replies, read the coach’s example and choose **Try again**. Hints and failed requests do not use turns. See the [three-minute rehearsal guide](docs/3d-demo.md) for the live walkthrough.
 
 The **2D map** option opens the illustrated route. If WebGL2 or the bundle is unavailable, the same adventure continues there. Choose **Meet Mali** to start the exchange. Without a confirmed save, keep the tab open.
 
@@ -37,7 +39,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 | `EXA_API_KEY` | Researches an approved topic before live planning and supplies source links when available. The raw goal stays out of search. |
 | `WHISPER_MODEL_PATH` | Absolute path to a local whisper.cpp model with English support, such as `ggml-base.en.bin`. Install `ffmpeg` and `whisper-cli` on the server’s `PATH`. |
 | `WHISPER_SERVER_PORT` | Optional local whisper.cpp server port. When set, this takes priority over per-turn `whisper-cli`. Both paths use `ffmpeg`. |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Enables Scribe v2 and spoken NPC replies. The voice override is optional. Sarah is the default English voice. |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Enables Scribe v2 and spoken NPC replies. Mali defaults to Sarah. |
 | `STT_PROVIDER` | Set to `whisper` to keep transcription local while retaining ElevenLabs playback. |
 | `ELEVENLABS_BARISTA_VOICE_ID` | Optional café voice. The barista defaults to Brian. A duplicate voice setting falls back to a distinct voice. |
 | `CONVEX_URL` | Development deployment URL for saving and restoring the public map. |
@@ -59,7 +61,7 @@ env -i PATH="$PATH" HOME="$HOME" whisper-server -m "$WHISPER_MODEL_PATH" \
 
 Check `curl -fsS http://127.0.0.1:3338/health`, then start the game with `WHISPER_SERVER_PORT=3338 npm start`. The app sends bounded mono WAV data in memory to that loopback port, refuses redirects and gives inference three seconds. If the server is down, typing remains available. Stop it with Ctrl-C and unset `WHISPER_SERVER_PORT` to return to the CLI.
 
-For persistence, run `npx convex dev` in a second terminal from this checkout. Choose a development deployment and wait for the functions in `convex/` to be ready. Use the resulting `CONVEX_URL` in the server environment and keep a local backend running. After a confirmed save, refresh the same origin to restore the revised map. The browser stores only the adventure ID. Convex receives the public map without dialogue, audio or private criteria.
+For persistence, run `npx convex dev` from this checkout in a second terminal. Choose a development deployment, wait for the functions in `convex/` and set `CONVEX_URL` on the server. Keep the backend running. Convex saves the market win and revised café objective without dialogue, audio or private criteria. The browser keeps the resume ID and a separate café completion marker for this tab. After a confirmed save, reload the same tab to restore **2/2**. A fresh tab with only the market save resumes at **1/2**.
 
 ## Classic
 
