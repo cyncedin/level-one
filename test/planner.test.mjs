@@ -84,9 +84,12 @@ test('ambiguous private goals skip research, and unavailable research is optiona
   for (const goal of ['Help me with Alex at 7 tomorrow.', examples[0].goal]) {
     const plan = await planAdventure({ goal, research, generateJSON: ({ input }) => {
       assert.deepEqual(input, { goal, notes: [] });
-      return draft();
+      const result = draft();
+      if (goal !== examples[0].goal) result.privateBrief.kind = 'general';
+      return result;
     } });
     assert.deepEqual(plan.adventure.sources, []);
+    assert.equal(plan.privateBrief.kind, goal === examples[0].goal ? 'boundary' : 'general');
   }
   assert.equal(research.mock.callCount(), 1);
   assert.equal(research.mock.calls[0].arguments[0].topic, 'assertive communication');

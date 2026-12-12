@@ -28,6 +28,7 @@ test('only neutral subjects reach Exa, including the subject of an explanation',
   for (const [goal, topic] of [
     ['Teach Alex about software sales at alex@example.org', 'software sales'],
     ['Explain photosynthesis to Mia at +1 555 0100', 'photosynthesis'],
+    ['Explain how rain forms', 'rain formation'],
     ['Public speaking for Sam', 'public speaking'],
     ['Explain compound interest to beginners', 'compound interest'],
     ['Teach a beginner the concept of evaporation.', 'evaporation'],
@@ -36,10 +37,37 @@ test('only neutral subjects reach Exa, including the subject of an explanation',
     ['Improve my bargaining', 'negotiation skills'],
     ['Explain the private plan to Alex at sales@example.org', undefined],
   ]) {
-    const { adventure } = await planAdventure({ goal, research: lookup(exa), generateJSON: () => draft() });
+    const { adventure } = await planAdventure({ goal, research: lookup(exa), generateJSON: ({ schema }) => {
+      const plan = draft();
+      plan.privateBrief.kind = topic === 'negotiation skills' ? 'negotiation' : 'general';
+      plan.adventure.mechanic = ['software sales', 'public speaking', 'negotiation skills'].includes(topic)
+        ? 'roleplay' : 'explain';
+      assert.deepEqual(schema.properties.privateBrief.properties.kind.enum, [plan.privateBrief.kind]);
+      return plan;
+    } });
     assert.deepEqual(calls.splice(0), topic ? [topic] : []);
     assert.equal(adventure.learning.research, 'unverified');
   }
+});
+
+test('the lesson and scoring rule cannot silently switch to a different exercise', async () => {
+  for (const [goal, kind, mechanic] of [
+    ['Explain photosynthesis', 'general', 'explain'],
+    ['Calculate a 25% discount', 'percentage', 'solve'],
+    ['Practise negotiation', 'negotiation', 'roleplay'],
+  ]) {
+    let request;
+    await assert.rejects(planAdventure({ goal, generateJSON(input) {
+      request = input;
+      return draft();
+    } }), /Adventure unavailable/);
+    assert.deepEqual(request.schema.properties.adventure.properties.mechanic.enum, [mechanic]);
+    assert.deepEqual(request.schema.properties.privateBrief.properties.kind.enum, [kind]);
+    assert.doesNotMatch(request.instructions, /stall shift|cover tonight|refusal/i);
+  }
+  const wrongMechanic = draft();
+  wrongMechanic.adventure.mechanic = 'solve';
+  await assert.rejects(planAdventure({ goal, generateJSON: () => wrongMechanic }), /Adventure unavailable/);
 });
 
 test('finished Exa notes drive Grok in citation order, even after dropped results', async () => {
