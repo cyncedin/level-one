@@ -57,7 +57,7 @@ ENGINE_CHROME="$DEMO_CHROME" LESSON_CHROME="$DEMO_CHROME" \
   WALK_CHROME="$DEMO_CHROME" WORLD_CHROME="$DEMO_CHROME" npm test
 ```
 
-For a live rehearsal use macOS with Samantha installed, local Whisper and Convex services running and an untracked server file with the provider credentials and Chris as `ELEVENLABS_BARISTA_VOICE_ID`. This consumes provider credits and saves anonymous demo progress. The driver gives the file only to the game server. It starts on a free loopback port, restarts its own process on that port and closes it on exit.
+For a live rehearsal use macOS with Samantha installed, local Whisper and Convex services running and an untracked server file with the provider credentials. Mali defaults to Sarah and the barista to Brian. This consumes provider credits and saves anonymous demo progress. The driver gives the file only to the game server. It starts on a free loopback port, restarts its own process on that port and closes it on exit.
 
 ```sh
 unset XAI_MODEL STT_PROVIDER

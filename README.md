@@ -39,7 +39,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 | `WHISPER_SERVER_PORT` | Optional local whisper.cpp server port. When set, this takes priority over per-turn `whisper-cli`. Both paths use `ffmpeg`. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Enables Scribe v2 and spoken NPC replies. The voice override is optional. Sarah is the default English voice. |
 | `STT_PROVIDER` | Set to `whisper` to keep transcription local while retaining ElevenLabs playback. |
-| `ELEVENLABS_BARISTA_VOICE_ID` | Optional second voice for the café. When blank, the barista uses the same voice as Mali. |
+| `ELEVENLABS_BARISTA_VOICE_ID` | Optional café voice. The barista defaults to Brian. A duplicate voice setting falls back to a distinct voice. |
 | `CONVEX_URL` | Development deployment URL for saving and restoring the public map. |
 
 Each route uses its specific override first, then `XAI_MODEL`, then its default. Blank values are ignored. For the live demo set `XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning` and `XAI_DIALOGUE_MODEL=grok-4.5`. Check the lesson examples and cited sources before presenting.

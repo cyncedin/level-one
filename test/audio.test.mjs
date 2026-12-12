@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { speak, transcribe } from '../lib/audio.mjs';
+import { createServices } from '../lib/services.mjs';
 
 const bytes = Buffer.from([1, 2, 3]);
 const env = { WHISPER_MODEL_PATH: import.meta.filename };
@@ -235,6 +236,40 @@ test('failed Scribe with no safe local fallback exposes only the generic error',
 
 const headers = { 'Content-Type': 'audio/mpeg', 'X-Private': 'private' };
 const line = { text: 'Example' };
+
+test('Mali and the barista use Sarah and Brian by default and keep distinct voice overrides', async t => {
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  t.mock.method(console, 'info', () => {});
+  const sarah = 'EXAVITQu4vr4xnSDxMaL';
+  const brian = 'nPczCjzI2devNBz1zQrb';
+  const chris = 'iP95p4xoKVk53GoZ742B';
+  for (const [config, expected] of [
+    [{}, [sarah, brian]],
+    [{ ELEVENLABS_VOICE_ID: 'market', ELEVENLABS_BARISTA_VOICE_ID: ' ' }, ['market', brian]],
+    [{ ELEVENLABS_VOICE_ID: sarah, ELEVENLABS_BARISTA_VOICE_ID: ' ' + sarah }, [sarah, brian]],
+    [{ ELEVENLABS_VOICE_ID: brian }, [brian, chris]],
+    [{ ELEVENLABS_BARISTA_VOICE_ID: ' cafe ' }, [sarah, 'cafe']],
+  ]) {
+    process.env = { ELEVENLABS_API_KEY: randomUUID(), ...config };
+    const voices = [];
+    const service = createServices({ exa: null, convex: null, generateJSON: null,
+      speechRequest(url) {
+        voices.push(new URL(url).pathname.split('/').at(-2));
+        return new Response(bytes, { headers });
+      },
+    });
+    const { game } = service;
+    const { id, opening } = await game.create('Say no');
+    await game.turn(id, 'market', 'No.');
+    const { reply } = await game.cafe(id, 'greeting', '');
+    for (const { lineId } of [opening, reply]) {
+      const clip = await service.speak({ text: game.resolveLine(id, lineId), speaker: game.speakerFor(id, lineId) });
+      await clip.arrayBuffer();
+    }
+    assert.deepEqual(voices, expected);
+  }
+});
 
 test('MP3 arrives before upstream closes and timing excludes content', async t => {
   const log = t.mock.method(console, 'info', () => {});
