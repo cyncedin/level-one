@@ -3,16 +3,17 @@ import { buildProgress, validatePlan, validateTurn } from '../shared/contract.mj
 const line = text => ({ lineId: crypto.randomUUID(), text });
 const cafe = (title, objective) => ({ place: 'cafe', title, objective });
 
-function sample({ title, mechanic, objective, opening, temple, ...privateBrief }) {
+function sample({ title, mechanic, objective, opening, temple, learning = null, ...privateBrief }) {
   return validatePlan({
     adventure: {
       id: crypto.randomUUID(), title, mode: 'sample', mechanic, sources: [],
       cards: [
         { place: 'market', title: 'Mali’s stall', objective },
-        cafe('A café by the moat', 'Try the same skill with a barista.'),
+        cafe('Riverside café', learning?.steps[1].skill ?? 'Try the same skill with a barista.'),
         { place: 'temple', title: 'Temple courtyard', objective: temple },
       ],
       opening: line(opening),
+      ...(learning && { learning }),
     },
     privateBrief,
   });
@@ -23,12 +24,35 @@ export function boundarySample() {
     title: 'An evening of your own', mechanic: 'roleplay', kind: 'boundary',
     objective: 'You have dinner plans. Let Mali know whether you can cover her shift.',
     opening: 'Can you watch my stall tonight?',
-    temple: 'Decline a volunteer shift while thanking the organizer.',
+    temple: 'Resolve two competing commitments without breaking an earlier promise.',
+    learning: {
+      research: 'unverified',
+      steps: [
+        {
+          place: 'market', skill: 'Give a clear answer',
+          principle: 'A clear answer lets the other person make a plan. You can be kind and still be definite.',
+          example: '“Maybe I can drive you” leaves a friend waiting. “I can’t drive you tomorrow” lets them book a ride.',
+          sourceIndexes: [],
+        },
+        {
+          place: 'cafe', skill: 'Hold your boundary when someone asks again.',
+          principle: 'Acknowledge the new offer and make clear whether your decision has changed.',
+          example: 'A friend offers to pay for fuel. You still need the car, so they book a ride.',
+          sourceIndexes: [],
+        },
+        {
+          place: 'temple', skill: 'Resolve competing commitments',
+          principle: 'Check what you already promised before you agree to something new.',
+          example: 'Two friends need a lift at the same time. You keep the first booking and tell the other friend early.',
+          sourceIndexes: [],
+        },
+      ],
+    },
     scenario: 'Mali needs cover tonight. The player has dinner plans.',
     criterion: 'Clearly decline the shift tonight.',
     hiddenFacts: ['Mali can call her sister for cover.'],
-    guided: cafe('One more hour?', 'Start with a clear no, then give a short reason.'),
-    stretch: cafe('The last bus', 'Hold your boundary when the barista asks a second time.'),
+    guided: cafe('Check the plan', 'A colleague needs a shift covered. Give a clear answer, then check what they understood.'),
+    stretch: cafe('A favour in return', 'Your colleague asks again and offers a favour in return. Can you hold your boundary?'),
   });
 }
 
