@@ -124,8 +124,28 @@ test('a guided decision and check-back get a concrete answer, never another requ
   assert.match(prompts[0].instructions, /close the café tonight/);
   assert.match(prompts[2].instructions, /They declined/);
   assert.doesNotMatch(prompts[2].instructions, /Ask for help/);
+  assert.match(prompts[3].instructions, /already said no/);
   assert.equal(prompts[3].input.history.at(-2).text, reply);
   assert.deepEqual(await game.progress(id), progress);
+});
+
+test('a later request for advance notice preserves the German player’s earlier refusal', async () => {
+  const { progress } = boundaryConversation();
+  const prompts = [];
+  const replies = [greeting, 'In Ordnung, ich schließe heute allein. Wann soll ich dich künftig fragen?',
+    'Verstehe, mein Nein fürs Schließen heute bleibt.'];
+  const game = createGame({ loadProgress: () => progress, generateJSON(request) {
+    prompts.push(request.instructions);
+    return { reply: replies.shift() };
+  } });
+  await game.cafe(progress.id, 'hi', '');
+  const first = await game.cafe(progress.id, 'answer', 'Danke für das Angebot, aber ich kann heute Abend nicht bleiben.');
+  assert.match(first.reply.text, /Wann soll ich/);
+  const follow = await game.cafe(progress.id, 'future', 'Bitte frag mich einen Tag vorher.');
+  assert.match(prompts[1], /They declined/);
+  assert.match(prompts[2], /already said no/);
+  assert.doesNotMatch(follow.reply.text, /mein Nein|\?/);
+  assert.match(follow.reply.text, /früher/);
 });
 
 test('the café respects a German no and rejects branded, repeated and pressuring lines', async () => {

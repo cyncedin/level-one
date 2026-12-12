@@ -56,8 +56,9 @@ ENGINE_CHROME="$DEMO_CHROME" LESSON_CHROME="$DEMO_CHROME" \
 To reproduce the previous model setup, use macOS with Samantha installed, the local Whisper and Convex services already running, and an untracked server file with the provider credentials and Chris as `ELEVENLABS_BARISTA_VOICE_ID`. This consumes provider credits and saves anonymous demo progress. The driver gives the file only to the game server. It starts on a free loopback port, restarts its own process on that port and closes it on exit.
 
 ```sh
-unset XAI_MODEL XAI_DIALOGUE_MODEL
+unset XAI_MODEL
 CONVEX_URL=http://127.0.0.1:3226 WHISPER_SERVER_PORT=3348 \
+  STT_PROVIDER=whisper XAI_DIALOGUE_MODEL=grok-4.20-0309-non-reasoning \
   XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning \
   node scripts/check-3d.mjs --live .env.local
 ```

@@ -155,7 +155,7 @@ function instrument(clips) {
 // Only this child reads the provider file. Replacing it also clears both in-memory caches.
 async function serve(envFile, port = 0) {
   const env = { ...cleanEnv, XAI_DIALOGUE_MODEL: process.env.XAI_DIALOGUE_MODEL || '' };
-  for (const name of ['CONVEX_URL', 'WHISPER_SERVER_PORT', 'XAI_PLANNER_MODEL', 'ELEVENLABS_BARISTA_VOICE_ID']) {
+  for (const name of ['CONVEX_URL', 'WHISPER_SERVER_PORT', 'STT_PROVIDER', 'XAI_PLANNER_MODEL', 'ELEVENLABS_BARISTA_VOICE_ID']) {
     if (process.env[name]) env[name] = process.env[name];
   }
   const child = fork(import.meta.filename, ['--serve', String(port)], {
@@ -248,7 +248,8 @@ async function live(envFile) {
     await talk('Barista');
     assert.equal(await playback(), null);
     const greeting = await read('.talk-reply');
-    assert.ok(/clos(e|ing)/i.test(greeting) && !greeting.includes('[Sample]'));
+    assert.ok(!greeting.includes('[Sample]'), 'Café opening fell back to a sample');
+    assert.ok(/clos(e|ing)/i.test(greeting), 'Café opening missed the closing request');
     await speak('Barista');
     assert.ok(/\b(no|cannot|can['’]t)\b/i.test(await read('.talk-player')), 'Check café transcription');
     const response = await read('.talk-reply');
