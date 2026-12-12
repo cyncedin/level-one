@@ -68,7 +68,7 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     root.append(panel);
 
     const events = new AbortController();
-    const view = active = { npc, panel, input, events, chat, render };
+    const view = active = { npc, panel, input, events, chat, render, unbind: null };
     let micAvailable = true;
     function exit() {
       if (active !== view) return;

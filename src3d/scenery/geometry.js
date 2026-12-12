@@ -16,8 +16,9 @@ export function geometry(root) {
   const route = new T.MeshBasicMaterial({ color: 0x524456 })
   const transform = new T.Object3D()
 
+  /** @param {T.Material} [material] */
   function put(shape, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, material = matte) {
-    const key = shape + material.id
+    const key = shape + material.uuid
     if (!batches.has(key)) batches.set(key, { shape, material, items: [] })
     transform.position.set(x, y, z)
     transform.scale.set(w, h, d)
@@ -92,10 +93,7 @@ export function geometry(root) {
   const shadow = (x, z, w, d) => put('plane', 0x1f0e25, x, 0.005, z, w, d, 1, -Math.PI / 2, 0, 0, dark)
   const glow = (x, y, z) => put('plane', 0xff9626, x, y, z, 1.5, 1.5, 1, 0, 0, 0, amber)
 
-  const solid =
-    (shape) =>
-    (...args) =>
-      put(shape, ...args)
+  const solid = (shape) => put.bind(null, shape)
   return {
     pool,
     shadow,

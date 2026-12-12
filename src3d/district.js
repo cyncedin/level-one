@@ -247,11 +247,13 @@ export function buildDistrict(scene) {
     root.removeFromParent()
     const resources = new Set()
     root.traverse((node) => {
-      if (node.isInstancedMesh || node.isLight) resources.add(node)
-      if (node.isMesh) {
+      if (node instanceof T.InstancedMesh || node instanceof T.Light) resources.add(node)
+      if (node instanceof T.Mesh) {
         resources.add(node.geometry)
-        resources.add(node.material)
-        if (node.material.map) resources.add(node.material.map)
+        for (const material of [node.material].flat()) {
+          resources.add(material)
+          if (material.map) resources.add(material.map)
+        }
       }
     })
     for (const resource of resources) resource.dispose()
