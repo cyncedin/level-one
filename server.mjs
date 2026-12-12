@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import Exa from 'exa-js';
+import { createGame } from './lib/game.mjs';
 import {
   requests, validateAdventure, validateHint, validateProgress, validateTranscript, validateTurn,
 } from './shared/contract.mjs';
@@ -155,8 +156,8 @@ async function gameRequest(req, res, game, transcribe, stream) {
   }
   const bytes = await readBody(req, audio ? maxAudio : maxJSON);
   if (!bytes) {
+    // Drain in-flight bytes so a forced socket close cannot race the 413 response.
     req.resume();
-    res.setHeader('Connection', 'close');
     return fail(res, 413);
   }
   if (!bytes.length) return fail(res, 400);
@@ -274,6 +275,7 @@ export function gameServer(exa, { game, transcribe, speak } = {}) {
 // Node 22.16 does not yet expose import.meta.main.
 if (import.meta.main ?? (process.argv[1] === import.meta.filename)) {
   const exa = process.env.EXA_API_KEY ? new Exa(process.env.EXA_API_KEY, { timeout: 20000 }) : null;
+  const game = createGame({ exa });
   const port = Number(process.env.PORT || 3219);
-  gameServer(exa).listen(port, '127.0.0.1', () => console.log('Level One on http://127.0.0.1:' + port));
+  gameServer(exa, { game }).listen(port, '127.0.0.1', () => console.log('Level One on http://127.0.0.1:' + port));
 }
