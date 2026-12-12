@@ -82,6 +82,52 @@ test('abort kills the active process and prevents further work', async () => {
   }
 });
 
+test('warm Whisper receives only the bounded WAV on loopback and returns English text', async t => {
+  const mock = processes();
+  const log = t.mock.method(console, 'info', () => {});
+  const request = t.mock.fn(async () => Response.json({ text: '  synthetic reply  ' }));
+  const options = { ...mock, env: { WHISPER_SERVER_PORT: ' 3338 ' }, request };
+  assert.deepEqual(await transcribe({ bytes }, options), { text: 'synthetic reply' });
+  assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg']);
+  const [url, init] = request.mock.calls[0].arguments;
+  assert.equal(url, 'http://127.0.0.1:3338/inference');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.redirect, 'error');
+  assert.ok(init.signal instanceof AbortSignal);
+  assert.equal(init.body.get('language'), 'en');
+  assert.equal(init.body.get('response_format'), 'json');
+  const clip = init.body.get('file');
+  assert.equal(clip.type, 'audio/wav');
+  assert.equal(Buffer.from(await clip.arrayBuffer()).readUInt32LE(40), 2);
+  assert.deepEqual(log.mock.calls[0].arguments, ['transcript_ms', assertNumber(log)]);
+  request.mock.mockImplementationOnce(() => Response.json({ text: '[BLANK_AUDIO]' }));
+  assert.equal((await transcribe({ bytes }, options)).text, '');
+});
+
+test('a Whisper port cannot redirect recordings, expose errors or outlive cancellation', async t => {
+  const mock = processes();
+  const request = t.mock.fn();
+  for (const port of ['0', '-1', '65536', '3338/path', '3338@remote.example', 'http://remote.example']) {
+    await assert.rejects(transcribe({ bytes }, { ...mock, env: { WHISPER_SERVER_PORT: port }, request }), unavailable);
+  }
+  assert.equal(mock.calls.length, 0);
+  assert.equal(request.mock.callCount(), 0);
+  const options = { ...mock, env: { WHISPER_SERVER_PORT: '3338' } };
+  for (const request of [
+    () => new Response('private', { status: 503 }),
+    () => Response.json({ text: 42 }),
+    () => { throw new DOMException('private', 'TimeoutError'); },
+  ]) await assert.rejects(transcribe({ bytes }, { ...options, request }), unavailable);
+  const controller = new AbortController();
+  const pending = transcribe({ bytes, signal: controller.signal }, { ...options,
+    request(_, { signal }) {
+      controller.abort();
+      signal.throwIfAborted();
+    },
+  });
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
 const speech = { ELEVENLABS_API_KEY: randomUUID(), ELEVENLABS_VOICE_ID: 'mock' };
 const headers = { 'Content-Type': 'audio/mpeg', 'X-Private': 'private' };
 const line = { text: 'Example' };
