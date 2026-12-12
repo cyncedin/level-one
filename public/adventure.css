@@ -1,3 +1,8 @@
+.adv-world {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+}
 .level-adventure {
   --gold: #ffdf8a;
   --edge: #ffe8ad42;
@@ -48,6 +53,32 @@
 .level-adventure a { color: #acece1 }
 .level-adventure :is(.adv-bar,.adv-row) { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem }
 .level-adventure .adv-bar { padding: .8rem 4%; justify-content: space-between }
+.level-adventure .adv-modes {
+  display: flex;
+  border: 1px solid var(--edge);
+  border-radius: 2rem;
+  background: #071f22;
+}
+.level-adventure .adv-modes button { border: 0; background: transparent }
+.level-adventure .adv-modes [aria-pressed="true"] { background: var(--gold); color: #102625; font-weight: 700 }
+.level-adventure .adv-status:not(:empty) { font-weight: 600 }
+.level-adventure [aria-busy="true"] + .adv-status::before {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-right: .6em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .level-adventure [aria-busy="true"] + .adv-status::before { animation: adv-spin .9s linear infinite }
+}
+@keyframes adv-spin { to { transform: rotate(1turn) } }
+@container (max-width: 759px) {
+  .level-adventure [aria-busy="true"] .adv-examples { display: none }
+}
 .level-adventure .adv-label {
   display: block;
   font-size: .78rem;

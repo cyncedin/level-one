@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import { createServices } from './lib/services.mjs';
+import { serveWorldFile } from './lib/world-files.mjs';
 import {
   requests, validateAdventure, validateCafe, validateHint, validateProgress, validateTranscript, validateTurn,
 } from './shared/contract.mjs';
@@ -253,7 +254,10 @@ export function gameServer(exa, { game, transcribe, speak } = {}) {
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    if (!req.url.startsWith('/api/')) return serveFile(req, res);
+    if (!req.url.startsWith('/api/')) {
+      if (await serveWorldFile(req, res)) return;
+      return serveFile(req, res);
+    }
     res.setHeader('Cache-Control', 'no-store');
     if (req.url === '/api/negotiation-case' && req.method === 'POST' && req.headers['x-level-one'] === 'practice') {
       if (!sameOrigin(req)) return fail(res, 403);
