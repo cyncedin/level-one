@@ -221,3 +221,87 @@ test('blocked audio releases the URL and reports unavailable', async t => {
   assert.equal(v.state(), 'unavailable');
   assert.equal(v.revoke.mock.callCount(), 1);
 });
+
+function streaming(t) {
+  const chunks = [];
+  const end = t.mock.fn();
+  const cancel = t.mock.fn();
+  let stream;
+  class Source extends EventTarget {
+    static isTypeSupported(type) { return type === 'audio/mpeg'; }
+    addSourceBuffer(type) {
+      assert.equal(type, 'audio/mpeg');
+      return {
+        appendBuffer(bytes) {
+          assert.equal(this.updating, undefined);
+          this.updating = true;
+          chunks.push(...bytes);
+          queueMicrotask(() => {
+            delete this.updating;
+            this.onupdateend();
+          });
+        },
+      };
+    }
+    endOfStream = end;
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'MediaSource');
+  Object.defineProperty(globalThis, 'MediaSource', { configurable: true, value: Source });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'MediaSource', original);
+    else delete globalThis.MediaSource;
+  });
+  t.mock.method(URL, 'createObjectURL', source => {
+    queueMicrotask(() => source.dispatchEvent(new Event('sourceopen')));
+    return 'blob:stream';
+  });
+  const v = setup(t, { speech: () => new Response(new ReadableStream({
+    start(controller) { stream = controller; }, cancel,
+  }), { headers: { 'Content-Type': 'audio/mpeg' } }) });
+  return { ...v, chunks, end, cancel, stream: () => stream };
+}
+
+test('a supported player starts the MP3 before the response closes, then ends in order', async t => {
+  const v = streaming(t);
+  const start = v.voice.play('id', 'line');
+  v.stream().enqueue(Uint8Array.of(1, 2));
+  await tick();
+  assert.deepEqual(v.chunks, [1, 2]);
+  assert.equal(v.state(), 'speaking');
+  assert.equal(v.end.mock.callCount(), 0);
+  v.stream().enqueue(Uint8Array.of(3));
+  v.stream().close();
+  await start;
+  await tick();
+  assert.deepEqual(v.chunks, [1, 2, 3]);
+  assert.equal(v.end.mock.callCount(), 1);
+  v.players[0].onended();
+  assert.equal(v.state(), 'idle');
+  assert.equal(v.revoke.mock.callCount(), 1);
+});
+
+test('interrupting a stream cancels the reader and a late failure leaves the next capture alone', async t => {
+  const v = streaming(t);
+  const start = v.voice.play('id', 'line');
+  v.stream().enqueue(Uint8Array.of(1));
+  await tick();
+  v.fire('keydown');
+  await start;
+  await tick();
+  assert.equal(v.cancel.mock.callCount(), 1);
+  assert.equal(v.state(), 'listening');
+  assert.equal(v.end.mock.callCount(), 0);
+  assert.equal(v.revoke.mock.callCount(), 1);
+});
+
+test('a mid-stream network error stops the player and reports unavailable', async t => {
+  const v = streaming(t);
+  const start = v.voice.play('id', 'line');
+  v.stream().enqueue(Uint8Array.of(1));
+  await tick();
+  v.stream().error(new Error('network'));
+  await start;
+  await tick();
+  assert.equal(v.state(), 'unavailable');
+  assert.equal(v.revoke.mock.callCount(), 1);
+});

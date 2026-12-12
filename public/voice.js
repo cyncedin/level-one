@@ -11,6 +11,35 @@ function isTyping(target) {
     || target?.closest?.('[role="textbox"], [contenteditable="true"]');
 }
 
+// Play complete MP3 frames as they arrive. A SourceBuffer accepts one append
+// at a time, so let the stream wait for updateend before pulling more bytes.
+function streamMp3(body, signal, unavailable) {
+  const source = new MediaSource();
+  source.addEventListener('sourceopen', async () => {
+    try {
+      const buffer = source.addSourceBuffer('audio/mpeg');
+      let received = false;
+      await body.pipeTo(new WritableStream({
+        write(bytes) {
+          if (!bytes.byteLength) return;
+          received = true;
+          return new Promise((resolve, reject) => {
+            buffer.onupdateend = () => resolve(undefined);
+            buffer.onerror = buffer.onabort = reject;
+            buffer.appendBuffer(bytes);
+          });
+        },
+      }), { signal });
+      if (!received) throw new Error('Empty audio');
+      signal.throwIfAborted();
+      source.endOfStream();
+    } catch {
+      unavailable();
+    }
+  }, { once: true, signal });
+  return source;
+}
+
 // The host displays Line.text even when speech is muted or fails.
 export function createVoice({ transcribe, speech }) {
   let active;
@@ -54,13 +83,18 @@ export function createVoice({ transcribe, speech }) {
       const response = await speech(id, lineId, turn.controller.signal);
       if (active !== turn) return;
       if (!response.ok) throw new Error('Speech unavailable');
-      const blob = await response.blob();
-      if (active !== turn) return;
-      if (!blob.size) throw new Error('Empty audio');
-      turn.url = URL.createObjectURL(blob);
+      const unavailable = () => finish(turn, 'unavailable');
+      if (response.body && globalThis.MediaSource?.isTypeSupported?.('audio/mpeg')) {
+        turn.url = URL.createObjectURL(streamMp3(response.body, turn.controller.signal, unavailable));
+      } else {
+        const blob = await response.blob();
+        if (active !== turn) return;
+        if (!blob.size) throw new Error('Empty audio');
+        turn.url = URL.createObjectURL(blob);
+      }
       const audio = turn.audio = new Audio(turn.url);
       audio.onended = () => finish(turn);
-      audio.onerror = () => finish(turn, 'unavailable');
+      audio.onerror = unavailable;
       await audio.play();
       if (active === turn) {
         const startedAt = performance.now();
