@@ -48,7 +48,7 @@ function offerCase(parent, api, signal) {
       load.remove();
       status.textContent = '';
       const story = element(area, 'details', '');
-      element(story, 'summary', '', 'Real case · Exa');
+      const summary = element(story, 'summary', '', 'Real case · Exa · German');
       story.open = true;
       element(story, 'p', '', conflict).lang = 'de';
       element(story, 'p', '', 'What would you offer?');
@@ -56,6 +56,7 @@ function offerCase(parent, api, signal) {
       element(reveal, 'summary', '', 'Reveal the agreement');
       element(reveal, 'p', '', agreement).lang = 'de';
       reveal.append(...links);
+      summary.focus({ preventScroll: true });
     } catch {
       if (signal.aborted) return;
       status.textContent = 'Case unavailable. Your progress is unchanged.';
@@ -68,6 +69,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const world = element(root, 'div', 'world');
+  if (adventure.mode === 'sample') world.classList.add('world-sample');
   const canvas = element(world, 'canvas', 'world-view');
   canvas.tabIndex = -1;
   canvas.setAttribute('aria-label', 'Chiang Mai night market and riverside café');
@@ -105,8 +107,8 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     } else if (active === 'barista') {
       destination.textContent = 'Riverside Café · Practice';
     } else {
-      destination.textContent = active ? 'Esc to leave · Follow the gold arrows to the café'
-        : 'Follow the gold arrows from the stall to the café';
+      destination.textContent = active ? 'Esc to leave · Follow the gold arrows'
+        : 'Follow the gold arrows to the café';
     }
   }
 
@@ -117,6 +119,8 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     walk.setMarketComplete(true);
     score.textContent = '1 / 3 stops complete';
     objective.textContent = cafe.objective;
+    // The revised brief is already pinned above the lesson.
+    guide.querySelector('.lesson-tip > details')?.removeAttribute('open');
     directions();
     if (api.practice && isNegotiation(adventure)) offerCase(mission, api, signal);
   }
@@ -136,6 +140,10 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
       },
       onLeave() {
         if (signal.aborted) return;
+        if (active === 'mali' && complete) {
+          // Free the view for the walk. Review still opens the full debrief.
+          guide.querySelector('.lesson-hud button[aria-expanded="true"]')?.click();
+        }
         active = null;
         talk.close();
         directions();
