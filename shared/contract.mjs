@@ -174,7 +174,7 @@ export const requests = Object.freeze({
   speech: record({ id: text, lineId: text }),
 });
 export const validateCafe = record({ reply: validateLine }, {
-  practice: record({ goal: publicText, state: oneOf('active', 'complete', 'review') }),
+  practice: record({ goal: publicText, state: oneOf('active', 'complete', 'review') }, { feedback: publicText }),
 });
 export const validateHint = record({ question: publicText });
 export const validateTranscript = record({ text });

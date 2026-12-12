@@ -137,9 +137,10 @@ export function createApi({ fetch: request = globalThis.fetch, onSaved, onExpire
       return post('cafe', { id, requestId, text }, data => {
         const reply = line(data.reply);
         if (!Object.hasOwn(data, 'practice')) return { reply };
-        const { goal, state } = data.practice;
+        const { goal, state, feedback } = data.practice;
         check(['active', 'complete', 'review'].includes(state));
-        return { reply, practice: { goal: publicText(goal), state } };
+        return { reply, practice: { goal: publicText(goal), state,
+          ...(Object.hasOwn(data.practice, 'feedback') && { feedback: publicText(feedback) }) } };
       });
     },
     hint(id) {

@@ -293,6 +293,21 @@ test('only the matching public map and supported evidence can cross the browser 
   await assert.rejects(api.turn(id, crypto.randomUUID(), 'Maybe'));
 });
 
+test('the browser keeps optional café feedback separate from the spoken reply and ignores private fields', async () => {
+  const reply = { lineId: 'answer', text: 'What can I put on the rota?' };
+  const practice = { goal: 'Decline the shift.', state: 'active' };
+  const feedback = 'The barista still needs a decision.';
+  const data = { reply, practice: { ...practice, hiddenFacts: ['private'] } };
+  const api = createApi({ fetch: async () => Response.json(data) });
+  assert.deepEqual(await api.cafe('trip', 'first', 'Maybe.'), { reply, practice });
+  data.practice.feedback = feedback;
+  assert.deepEqual(await api.cafe('trip', 'next', 'Perhaps.'), { reply, practice: { ...practice, feedback } });
+  for (const invalid of ['', null, { text: feedback }, 'https：／／example.org']) {
+    data.practice.feedback = invalid;
+    await assert.rejects(api.cafe('trip', 'bad', 'Maybe.'), TypeError);
+  }
+});
+
 test('audio sends binary WebM and returns the unconsumed MP3 stream, with independent cancellation', async () => {
   const calls = [];
   const clip = new Blob(['synthetic clip'], { type: 'audio/webm;codecs=opus' });

@@ -79,6 +79,36 @@ for (const example of examples) {
   });
 }
 
+test('the refusal exercise carries a supported principle into café practice without adding pass conditions', async () => {
+  const notes = ['Assertive communication courses open Monday.',
+    'Assertive communication expresses needs directly while showing respect for others.'];
+  const sources = ['Classes', 'Guidance'].map(title => ({ title, url: 'https://example.org/' + title }));
+  for (const available of [true, false]) {
+    const { adventure } = await planAdventure({
+      goal: 'I want to get better at saying no',
+      research: available ? () => ({ notes, sources }) : undefined,
+      generateJSON({ input, instructions }) {
+        assert.deepEqual(input.notes, available ? notes : []);
+        assert.ok(!instructions.includes(notes[1]));
+        assert.match(instructions, /clear, direct and respectful refusal/);
+        assert.match(instructions, /without hedging or over-apologizing/);
+        assert.match(instructions, /A simple no is enough/);
+        assert.match(instructions, /Market: .*drive you.*taxi/);
+        assert.match(instructions, /At the café .*same direct, respectful refusal/);
+        const plan = draft();
+        plan.adventure.learning = { steps: plan.adventure.cards.map(({ place }) => ({
+          place, skill: 'Decline clearly', principle: 'Say no directly and show respect for the other person.',
+          example: 'I cannot drive you tomorrow, so please book a taxi.', sourceIndexes: [0, 1],
+        })) };
+        return plan;
+      },
+    });
+    assert.equal(adventure.learning.research, available ? 'grounded' : 'unverified');
+    assert.deepEqual(adventure.learning.steps[0].sourceIndexes, available ? [1] : []);
+    assert.deepEqual(adventure.sources, available ? sources : []);
+  }
+});
+
 test('display copy drops standalone citations while the lesson keeps its indexed evidence', async () => {
   const plan = draft();
   const source = { title: 'Guide', url: 'https://example.org/guide' };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildProgress, requests, validateAdventure, validateError, validateHint, validateHistory,
+  buildProgress, requests, validateAdventure, validateCafe, validateError, validateHint, validateHistory,
   validatePlan, validateProgress, validateTranscript, validateTurn,
 } from '../shared/contract.mjs';
 import {
@@ -57,6 +57,21 @@ test('public shapes reject nested private fields, transcripts and extra completi
   assert.throws(() => validateProgress({ ...progress, history }));
   assert.throws(() => validateProgress({ ...progress, completed: ['market', 'cafe'] }));
   assert.deepEqual(validateProgress(progress), progress);
+});
+
+test('café feedback is optional public text confined to the practice panel', () => {
+  const reply = { lineId: 'line', text: 'I’ll ask someone else.' };
+  const practice = { goal: 'Decline the closing shift.', state: 'complete' };
+  const feedback = 'Your answer lets the barista plan who closes.';
+  for (const value of [{ reply }, { reply, practice }, { reply, practice: { ...practice, feedback } }]) {
+    assert.deepEqual(validateCafe(value), value);
+  }
+  for (const invalid of [null, ' ', { text: feedback }, 'Visit https://example.org', 'person@example.org']) {
+    assert.throws(() => validateCafe({ reply, practice: { ...practice, feedback: invalid } }));
+  }
+  assert.throws(() => validateCafe({ reply, practice, feedback }));
+  assert.throws(() => validateCafe({ reply, practice: { ...practice, feedback, hiddenFacts: [] } }));
+  assert.throws(() => validateCafe({ reply, practice: { ...practice, feedback, state: 'saved' } }));
 });
 
 test('cards are complete and ordered, source URLs require credential-free HTTPS', () => {
