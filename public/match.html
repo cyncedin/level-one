@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Negotiate a better deal · grok it</title>
+  <link rel="stylesheet" href="/public/match.css">
+  <script src="/public/match.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="wordmark" href="/">grok it</a>
+      <a class="solo" href="/">Play solo</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="match-title">
+      <p class="eyebrow">Two-player match</p>
+      <h1 id="match-title">Negotiate a better deal.</h1>
+      <p>Be the first to buy Mali’s bag for 600 baht. Find out what matters to her, then make a precise offer.</p>
+      <p id="status" role="status">Opening match…</p>
+      <a class="button" id="invite" href="/match" target="_blank" rel="noopener" hidden>Open player 2 ↗</a>
+      <noscript>This match requires JavaScript.</noscript>
+    </section>
+
+    <section class="board" id="game" aria-label="Negotiation" hidden>
+      <dl class="scoreboard">
+        <div class="score"><dt id="seat">Your turns</dt><dd id="turns">0</dd></div>
+        <div class="score"><dt>Opponent’s turns</dt><dd id="opponent-turns">0</dd></div>
+      </dl>
+      <p id="discovery" role="status"></p>
+      <div class="message">
+        <h2>Mali</h2>
+        <p id="reply" aria-live="polite"></p>
+      </div>
+      <form id="composer">
+        <label for="turn-text">What do you say to Mali?</label>
+        <div class="actions">
+          <input id="turn-text" name="text" type="text" autocomplete="off" required>
+          <button class="button" id="send" type="submit" disabled>Send</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="board" id="result" aria-labelledby="outcome" hidden>
+      <h2 id="outcome" tabindex="-1"></h2>
+      <p id="debrief"></p>
+      <div class="actions">
+        <a class="button" href="/match">Play again</a>
+        <a class="solo" href="/">Play solo</a>
+      </div>
+    </section>
+
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
