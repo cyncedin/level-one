@@ -107,8 +107,8 @@ test('the English UI, Classic and the verified cup share an origin with explicit
 
 for (const [sample, conversation, objective, topic, note] of [
   [boundarySample, boundaryConversation, goal, 'assertive communication', 'Assertiveness makes limits clear.'],
-  [explanationSample, explanationConversation, 'Explain melting ice', 'explaining concepts to beginners',
-    'Teach beginners with a familiar example.'],
+  [explanationSample, explanationConversation, 'Explain melting ice', 'melting ice',
+    'Ice melts when it absorbs heat from its surroundings.'],
   [discountSample, discountConversation, 'Calculate a 25% discount', 'percentage discounts',
     'Discounts can be expressed as percentages.'],
 ]) {

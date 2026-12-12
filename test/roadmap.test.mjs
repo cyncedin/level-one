@@ -32,6 +32,7 @@ test('only neutral subjects reach Exa, including the subject of an explanation',
     ['Explain compound interest to beginners', 'compound interest'],
     ['Teach a beginner the concept of evaporation.', 'evaporation'],
     ['Explain melting ice', 'melting ice'],
+    ['Improve my plain language explanations', 'explaining concepts to beginners'],
     ['Improve my bargaining', 'negotiation skills'],
     ['Explain the private plan to Alex at sales@example.org', undefined],
   ]) {

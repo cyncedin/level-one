@@ -14,7 +14,7 @@ const examples = [
   },
   {
     goal: 'Teach a beginner the concept of evaporation.',
-    topic: 'explaining concepts to beginners', mechanic: 'explain', kind: 'general',
+    topic: 'evaporation', mechanic: 'explain', kind: 'general',
     title: 'Where water goes', opening: 'Why did the puddle disappear?',
     criterion: 'Describe liquid becoming vapor with an everyday example.', hiddenFacts: [],
     objectives: ['Explain a drying puddle.', 'Explain steam over tea.', 'Describe a drying robe.'],
@@ -49,7 +49,7 @@ for (const example of examples) {
   test(example.goal, async () => {
     const { goal, topic } = example;
     const signal = new AbortController().signal;
-    const notes = ['Use a familiar example.'];
+    const notes = [topic === 'evaporation' ? 'Evaporation changes liquid water to vapour.' : 'Use a familiar example.'];
     const source = { title: 'Guide', url: 'https://example.org/guide' };
     const research = async request => {
       assert.deepEqual(request, { topic, signal });
