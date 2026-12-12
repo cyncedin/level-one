@@ -363,8 +363,10 @@ async function live(envFile) {
     await page.locator('.talk-input').fill(
       'Iron reacts with oxygen and water to form iron oxide. That is why a wet iron nail left in the air rusts.');
     const [answer] = await Promise.all([page.waitForResponse('**/api/turn'), button('Send').click()]);
+    assert.equal(answer.status(), 200, 'Second-topic dialogue request failed');
     const typed = await answer.json();
-    assert.ok(typed.result?.saved, 'Second topic did not earn a saved first-try win');
+    assert.equal(typed.status, 'completed', 'Second topic did not earn a first-try win');
+    assert.equal(typed.result?.saved, true, 'The second-topic win did not persist');
     await page.locator('.lesson-hud [aria-valuenow="3"]').waitFor();
     await progress(3, 1);
     await checkCoach(second, typed.feedback ?? typed.result.effect, true);
