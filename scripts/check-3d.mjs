@@ -1,0 +1,314 @@
+// Rehearse the production entry. Only the game page submits requests or moves the player.
+import assert from 'node:assert/strict';
+import { execFileSync, fork } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+export const boundary = 'I want to get better at saying no';
+export const refusal = 'No, I cannot take the shift tonight.';
+export const viewport = { width: 1280, height: 800 };
+const cleanEnv = { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir() };
+
+/** @param {import('playwright-core').Page} page */
+export function walkThrough(page) {
+  const button = name => page.getByRole('button', { name, exact: true });
+  const read = selector => page.locator(selector).innerText();
+
+  async function progress(lesson, stops) {
+    const bar = page.locator('.lesson-hud [role=progressbar]');
+    await bar.waitFor();
+    assert.equal(await bar.getAttribute('aria-valuenow'), String(lesson));
+    assert.equal(await bar.locator('.filled').count(), lesson);
+    assert.equal(await read('.world-score'), stops + ' / 3 stops complete');
+  }
+
+  async function plan(goal = boundary) {
+    await page.getByRole('textbox', { name: 'Your learning goal' }).fill(goal);
+    const response = page.waitForResponse('**/api/adventures');
+    await button('Plan my route').click();
+    const adventure = await (await response).json();
+    await page.locator('.world-view').waitFor();
+    await progress(0, 0);
+    return adventure;
+  }
+
+  async function learn() {
+    await button('Got it').click();
+    await progress(1, 0);
+  }
+
+  // Use the same 50 ms cap as the engine to time the eastbound stretch on slow GPUs.
+  // FPS uses real elapsed time, including dropped frames. Never set a scene coordinate.
+  async function move(key, until) {
+    await page.keyboard.down(key);
+    try {
+      /** @type {{frames:number, ms:number, fps:number}} */
+      const sample = await page.evaluate(target => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('Walk did not reach target')), 25_000);
+        let first, last, elapsed = 0, frames = 0;
+        function tick(now) {
+          if (first === undefined) first = now;
+          else {
+            elapsed += Math.min(50, now - last);
+            frames++;
+          }
+          last = now;
+          if (typeof target === 'number' ? elapsed >= target :
+              document.querySelector('.world-prompt')?.textContent.includes(target)) {
+            clearTimeout(timer);
+            const ms = Math.round(now - first);
+            resolve({ frames, ms, fps: Number((frames * 1000 / ms).toFixed(1)) });
+          } else requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }), until);
+      assert.ok(sample.frames > 0);
+      return sample;
+    } finally {
+      await page.keyboard.up(key);
+    }
+  }
+
+  async function talk(name) {
+    assert.ok((await read('.world-prompt')).toLowerCase().includes(name.toLowerCase()));
+    await page.keyboard.press('e');
+    assert.equal(await read('.talk-name'), name);
+    await page.locator('.talk-reply').waitFor();
+  }
+
+  async function hint() {
+    const response = page.waitForResponse('**/api/hint');
+    await button('Ask coach').click();
+    assert.ok((await response).ok());
+    await page.locator('.talk-hint:enabled').waitFor();
+    assert.ok((await read('.talk-coach')).includes('?'));
+    await progress(2, 0);
+  }
+
+  async function leave() {
+    await page.keyboard.press('Escape');
+    await page.locator('.talk-panel').waitFor({ state: 'detached' });
+    await page.locator('.world-view').waitFor();
+  }
+
+  return { button, read, progress, plan, learn, move, talk, hint, leave };
+}
+
+// Only synthetic input touches disk, briefly, in a private temporary directory.
+function synthesize(text) {
+  const dir = mkdtempSync(join(tmpdir(), 'level-one-'));
+  const input = join(dir, 'voice.aiff');
+  try {
+    execFileSync('say', ['-v', 'Samantha', '-r', '155', '-o', input, text], { env: cleanEnv });
+    return execFileSync('ffmpeg', ['-v', 'quiet', '-i', input, '-ac', '1', '-ar', '24000',
+      '-f', 's16le', 'pipe:1'], { env: cleanEnv }).toString('base64');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Runs in Chrome. Supply a mic track, leaving MediaRecorder, WebM and transcription intact.
+function instrument(clips) {
+  const meter = globalThis.rehearsal = { ready: 0, ended: 0, onsets: [] };
+  let context, released;
+  window.addEventListener('click', () => { context = new AudioContext(); }, { once: true });
+  navigator.mediaDevices.getUserMedia = async () => {
+    const bytes = Uint8Array.from(atob(clips.shift()), ch => ch.charCodeAt(0));
+    const samples = Float32Array.from(new Int16Array(bytes.buffer), x => x / 32768);
+    const source = context.createBufferSource();
+    source.buffer = context.createBuffer(1, samples.length, 24000);
+    source.buffer.copyToChannel(samples, 0);
+    const mic = context.createMediaStreamDestination();
+    source.connect(mic);
+    source.onended = () => setTimeout(() => meter.ready++, 260);
+    source.start(context.currentTime + 0.18);
+    return mic.stream;
+  };
+
+  window.addEventListener('keyup', event => {
+    if (event.code === 'Space') released = performance.now();
+  }, true);
+  // Measure decoded samples in the actual playback path. Greetings have no key release.
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    const start = released;
+    released = undefined;
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+    context.createMediaElementSource(this).connect(analyser).connect(context.destination);
+    const buffer = new Float32Array(analyser.fftSize);
+    const detect = () => {
+      analyser.getFloatTimeDomainData(buffer);
+      if (buffer.some(x => Math.abs(x) > 0.01)) {
+        meter.onsets.push(start === undefined ? null : Math.round(performance.now() - start));
+      } else if (!this.ended && !this.error) requestAnimationFrame(detect);
+    };
+    requestAnimationFrame(detect);
+    this.addEventListener('ended', () => meter.ended++, { once: true });
+    return play.call(this);
+  };
+}
+
+// Only this child reads the provider file. Replacing it also clears both in-memory caches.
+async function serve(envFile, port = 0) {
+  const env = { ...cleanEnv, XAI_DIALOGUE_MODEL: process.env.XAI_DIALOGUE_MODEL || '' };
+  for (const name of ['CONVEX_URL', 'WHISPER_SERVER_PORT', 'XAI_PLANNER_MODEL', 'ELEVENLABS_BARISTA_VOICE_ID']) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  const child = fork(import.meta.filename, ['--serve', String(port)], {
+    execArgv: ['--env-file=' + envFile], env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  const exited = once(child, 'exit');
+  const address = await Promise.race([once(child, 'message'), exited.then(() => null)]);
+  assert.ok(address, 'Check server file, local Convex URL and provider configuration');
+  return {
+    port: Number(address[0]),
+    async stop() {
+      child.kill();
+      await exited;
+    },
+  };
+}
+
+async function live(envFile) {
+  const clips = ['Maybe.', refusal, 'No, I cannot help close the cafe tonight. Please ask someone else.']
+    .map(synthesize);
+  const browser = await chromium.launch({ executablePath: process.env.DEMO_CHROME, env: cleanEnv });
+  let server;
+  try {
+    server = await serve(envFile);
+    const page = await browser.newPage({ viewport });
+    const { button, read, progress, plan, learn, move, talk, hint, leave } = walkThrough(page);
+    await page.addInitScript(instrument, clips);
+    page.setDefaultTimeout(35_000);
+    let plays = 0, spoken = 0;
+    const latencies = [];
+    const walks = [];
+    const start = performance.now();
+    const mark = (event, ...data) => console.log(Math.round(performance.now() - start), event, ...data);
+
+    async function playback() {
+      await page.waitForFunction(n => globalThis.rehearsal.ended >= n, ++plays, { timeout: 20_000 });
+      const onsets = await page.evaluate(() => globalThis.rehearsal.onsets);
+      assert.equal(onsets.length, plays, 'Playback ended without decoded speech');
+      return onsets.at(-1);
+    }
+
+    async function speak(label) {
+      await page.locator('.world-view').focus();
+      const transcript = page.waitForResponse('**/api/transcribe');
+      await page.keyboard.down('Space');
+      await page.waitForFunction(n => globalThis.rehearsal.ready >= n, ++spoken, { timeout: 10_000 });
+      await page.keyboard.up('Space');
+      assert.ok((await transcript).ok(), 'Transcription failed');
+      const ms = await playback();
+      assert.ok(ms > 0, 'Missing Space release');
+      latencies.push(ms);
+      mark(label + ' release to audio (ms)', ms);
+    }
+
+    await page.goto('http://127.0.0.1:' + server.port);
+    const adventure = await plan();
+    assert.equal(adventure.mode, 'live');
+    assert.equal(adventure.learning?.research, 'grounded');
+    const step = adventure.learning.steps[0];
+    const tip = await read('.lesson-tip');
+    assert.ok(tip.includes('Researched') && tip.includes(step.principle) && tip.includes(step.example));
+    assert.ok(/drive|ride|taxi|friend/i.test(step.example) && !/stall|shift/i.test(step.example));
+    const sources = page.getByText('Sources', { exact: true });
+    await sources.click();
+    const links = await page.locator('.lesson-tip a:visible').evaluateAll(nodes => nodes.map(a => a.getAttribute('href')));
+    assert.ok(links.length && step.sourceIndexes.every(i => links.includes(adventure.sources[i].url)));
+    mark('researched lesson', links.map(url => new URL(url).hostname).join(', '));
+    await sources.click();
+    await learn();
+    walks.push(await move('w', 'Mali'));
+    await talk('Mali');
+    assert.equal(await playback(), null);
+    await speak('Mali attempt');
+    assert.ok(/\bmaybe\b/i.test(await read('.talk-player')));
+    assert.ok((await read('.lesson-tip [role=status]')).includes('Try again'));
+    await progress(2, 0);
+    await hint();
+    const [win] = await Promise.all([page.waitForResponse('**/api/turn'), speak('Mali refusal')]);
+    const { result } = await win.json();
+    assert.ok(result?.saved, 'No confirmed save');
+    await progress(3, 1);
+    const debrief = await read('.lesson-tip');
+    assert.ok(debrief.includes(result.quote) && debrief.includes(result.effect));
+    const objective = await read('.world-objective');
+    assert.ok(objective === result.next.objective && objective !== adventure.cards[1].objective);
+    await leave();
+    assert.match(await read('.world-destination'), /gold arrows/i);
+    walks.push(await move('d', 4950), await move('w', 'barista'));
+    mark('walks (frames, ms, fps)', walks);
+    await talk('Barista');
+    assert.equal(await playback(), null);
+    const greeting = await read('.talk-reply');
+    assert.ok(/clos(e|ing)/i.test(greeting) && !greeting.includes('[Sample]'));
+    await speak('Barista');
+    assert.ok(/\b(no|cannot|can['’]t)\b/i.test(await read('.talk-player')), 'Check café transcription');
+    const response = await read('.talk-reply');
+    assert.ok(response && response !== greeting && !response.includes('[Sample]'));
+    assert.ok(!/\b(?:can|could|would|will) you (?:help|stay|close|cover)/i.test(response),
+      'Barista repeated the request after a refusal');
+    await progress(3, 1);
+    await leave();
+    await move('s', 450);
+
+    await server.stop();
+    server = await serve(envFile, server.port);
+    const restore = page.waitForResponse('**/api/progress');
+    await page.reload();
+    assert.ok((await restore).ok());
+    await progress(3, 1);
+    assert.ok(await read('.world-objective') === objective, 'Revised café changed on reload');
+    assert.equal(await page.locator('.lesson-tip blockquote').count(), 0);
+    const total = performance.now() - start;
+    mark('cold restore (total ms)', Math.round(total));
+
+    await button('New goal').click();
+    const second = await plan('Explain why iron rusts');
+    assert.equal(second.mode, 'live');
+    assert.ok((await read('.lesson-tip')).includes('Unverified') && !second.sources.length);
+    assert.match(await read('.world-objective'), /rust|oxid|corro/i);
+    assert.ok(await page.evaluate(() => !localStorage.getItem('level-one.resume')));
+    mark('fresh out-of-catalogue lesson');
+    await learn();
+    await move('w', 'Mali');
+    await talk('Mali');
+    await button('Mute').click();
+    await page.locator('.talk-input').fill(
+      'Iron reacts with oxygen and water to form iron oxide. That is why a wet iron nail left in the air rusts.');
+    const [answer] = await Promise.all([page.waitForResponse('**/api/turn'), button('Send').click()]);
+    assert.ok((await answer.json()).result?.saved, 'Second topic did not earn a saved first-try win');
+    await page.locator('.lesson-hud [aria-valuenow="3"]').waitFor();
+    await progress(3, 1);
+    mark('typed first-try win');
+    assert.ok(walks.every(w => w.fps >= 30) && latencies.every(ms => ms < 2500) && total <= 160_000,
+      'Rehearsal exceeded a performance target');
+  } finally {
+    await Promise.all([browser.close(), server?.stop()]);
+  }
+}
+
+if (process.argv[1] === import.meta.filename) {
+  if (process.argv[2] === '--serve' && process.send) {
+    delete process.env.XAI_MODEL;
+    if (!process.env.XAI_DIALOGUE_MODEL) delete process.env.XAI_DIALOGUE_MODEL;
+    assert.equal(new URL(process.env.CONVEX_URL).hostname, '127.0.0.1');
+    const { demoServer } = await import('../server.mjs');
+    const server = demoServer().listen(Number(process.argv[3]), '127.0.0.1', () => {
+      const address = server.address();
+      if (typeof address === 'object') process.send(address.port);
+    });
+    process.on('disconnect', () => process.exit());
+  } else {
+    assert.ok(process.env.DEMO_CHROME && process.argv[2] === '--live' && process.argv[3],
+      'Set DEMO_CHROME and pass --live <server-env-file> to use live providers');
+    await live(process.argv[3]);
+  }
+}
