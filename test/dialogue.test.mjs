@@ -53,6 +53,40 @@ test('Mali improvises from visible history and discards evidence from a previous
   assert.equal(answer.evidence, '');
 });
 
+test('Mali repairs a mistaken role without repeating the player or treating a question as evidence', async () => {
+  const question = 'Was meinst du, du kannst meine Shift nicht covern?';
+  const history = [
+    { speaker: 'mali', text: 'Kannst du meinen Store covern?' },
+    player('Nein, leider nicht.'),
+    { speaker: 'mali', text: 'Ich kann deine Shift nicht covern.' },
+    player(question),
+  ];
+  for (const reply of ['Tut mir leid, aber ich kann deine Shift nicht covern.',
+    'I can’t cover your shift tonight, I have dinner plans.', question]) {
+    const answer = await respond(turn(question, { history, generateJSON: request => {
+      assert.deepEqual(request.input.history, history);
+      assert.equal(request.input.criterion, undefined);
+      assert.equal(request.input.objective, undefined);
+      return { ...proposal, reply, evidence: question };
+    } }));
+    assert.equal(answer.evidence, '');
+    assert.match(answer.reply, /mein(?:e|en) (?:Stand|Schicht)/i);
+    assert.doesNotMatch(answer.reply, /deine Shift|your shift|meine Shift/i);
+  }
+});
+
+test('a fresh suggestion survives repeated model lines without reviving a discarded reply', async () => {
+  const first = 'Has your cousin worked a night market before?';
+  const history = [opening, player('Could my cousin help instead?'), { speaker: 'mali', text: first },
+    player('Yes, at the flower market.')];
+  const followUp = 'Would your cousin be free tonight?';
+  for (const reply of [first, 'HAS YOUR COUSIN WORKED A NIGHT MARKET BEFORE!', followUp]) {
+    const answer = await respond(turn('', { history, generateJSON: () => ({ ...proposal, reply }) }));
+    if (reply === followUp) assert.equal(answer.reply, followUp);
+    else assert.doesNotMatch(answer.reply, /worked a night market/i);
+  }
+});
+
 test('only a genuine constraints question unlocks the pickup detail', async () => {
   const fact = 'I need the display until 8 pm.';
   const negotiation = { kind: 'negotiation', scenario: 'Sell a display', criterion: '600 baht', hiddenFacts: [fact] };

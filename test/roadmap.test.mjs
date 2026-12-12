@@ -26,6 +26,8 @@ test('only neutral subjects reach Exa, including the subject of an explanation',
   const calls = [];
   const exa = { search(query) { calls.push(query); return { results: [] }; } };
   for (const [goal, topic] of [
+    ['Ich möchte lernen, Nein zu sagen.', 'assertive communication'],
+    ['Bei Alex „Nein“ sagen lernen', 'assertive communication'],
     ['Teach Alex about software sales at alex@example.org', 'software sales'],
     ['Explain photosynthesis to Mia at +1 555 0100', 'photosynthesis'],
     ['Explain how rain forms', 'rain formation'],
@@ -39,8 +41,9 @@ test('only neutral subjects reach Exa, including the subject of an explanation',
   ]) {
     const { adventure } = await planAdventure({ goal, research: lookup(exa), generateJSON: ({ schema }) => {
       const plan = draft();
-      plan.privateBrief.kind = topic === 'negotiation skills' ? 'negotiation' : 'general';
-      plan.adventure.mechanic = ['software sales', 'public speaking', 'negotiation skills'].includes(topic)
+      plan.privateBrief.kind = topic === 'negotiation skills' ? 'negotiation'
+        : topic === 'assertive communication' ? 'boundary' : 'general';
+      plan.adventure.mechanic = ['assertive communication', 'software sales', 'public speaking', 'negotiation skills'].includes(topic)
         ? 'roleplay' : 'explain';
       assert.deepEqual(schema.properties.privateBrief.properties.kind.enum, [plan.privateBrief.kind]);
       return plan;
