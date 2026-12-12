@@ -58,10 +58,6 @@
   border: 0;
   box-shadow: none;
 }
-/* The route has its own counter, separate from the three lesson segments. */
-.world .lesson-hud header span { display: none; }
-.world .lesson-hud header::before { content: 'Market lesson'; font-weight: 700; }
-.world-sample .lesson-hud header::before { content: 'Sample lesson'; }
 .world .lesson-tip { max-height: min(42dvh, 22rem); }
 .world .lesson-tip p { margin-bottom: .65rem; }
 .world .lesson-tip section:not(:empty) { margin-bottom: .75rem; }
@@ -76,7 +72,7 @@
   font-size: 14px;
 }
 .world-score { color: var(--gold); font-weight: 700; padding-inline: 8px; }
-.world-actions button, .world-case button {
+.world-actions button, .world-case button, .world-reset {
   border: 0;
   border-radius: 10px;
   padding: 7px 11px;
@@ -84,6 +80,26 @@
   color: white;
   font: inherit;
   cursor: pointer;
+}
+.world-complete {
+  background: radial-gradient(ellipse at top left, #39776c99, transparent 85%);
+  border-radius: 15px 15px 0 0;
+}
+.world-complete .world-destination { font-size: 1.25rem; line-height: 1.25; }
+.world-complete .world-destination::before { content: '✓'; margin-right: .45rem; color: #9be6da; }
+.world-complete .world-reset {
+  margin-top: .75rem;
+  padding-inline: 1rem;
+  background: var(--gold);
+  color: #10252f;
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .world-complete { animation: world-celebrate .45s ease-out; }
+  @keyframes world-celebrate {
+    from { box-shadow: inset 0 0 0 2px var(--gold), 0 0 30px #ffda8966; }
+    to { box-shadow: inset 0 0 0 0 transparent, 0 0 0 transparent; }
+  }
 }
 .world button:enabled:hover { filter: brightness(1.15); }
 .world :is(button, summary, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -135,7 +151,9 @@
   .world-actions button { padding: 6px 8px; }
   .world-score { padding-inline: 3px; }
   .world-guide { top: 4rem; max-height: calc(43dvh - 4rem); overflow: auto; }
-  .world-mission, .world-mission:has(.world-case details[open]) { max-height: 11dvh; padding: 6px 12px; }
+  .world-mission, .world-mission:has(.world-case details[open]) { max-height: 22dvh; padding: 6px 12px; }
+  .world-mission.world-complete { max-height: none; }
+  .world-complete .world-reset { margin-top: .4rem; }
   .world .lesson-hud { padding: 6px 12px; }
   .world .lesson-hud [role="progressbar"] { margin-top: 4px; }
   .world .talk-panel { inset-inline: var(--inset); width: auto; }

@@ -20,7 +20,7 @@ function hasText(value) {
 
 export function mountLesson({ root, adventure }) {
   const { learning, cards = [], sources = [] } = adventure;
-  const [market, cafe, temple] = learning?.steps ?? [];
+  const [market, cafe] = learning?.steps ?? [];
   const [principle, example] = examples[adventure.mechanic] ?? examples.roleplay;
   const restored = adventure.completed?.includes('market');
   let stage = restored ? 3 : 0;
@@ -37,7 +37,7 @@ export function mountLesson({ root, adventure }) {
   hud.className = 'lesson-hud';
   hud.lang = 'en';
   hud.setAttribute('aria-label', 'Market lesson');
-  const route = element('span');
+  const title = element('span', adventure.mode === 'sample' ? 'Sample lesson' : 'Market lesson');
   const count = element('strong');
   const toggle = element('button');
   toggle.type = 'button';
@@ -50,7 +50,6 @@ export function mountLesson({ root, adventure }) {
 
   function progress(value) {
     stage = value;
-    route.textContent = 'Market · ' + (stage === 3 ? 1 : 0) + ' of 3 stops';
     count.textContent = stage + '/3';
     bar.setAttribute('aria-valuenow', String(stage));
     bar.setAttribute('aria-valuetext', ['0 of 3', 'Learn complete, 1 of 3',
@@ -83,8 +82,6 @@ export function mountLesson({ root, adventure }) {
   const tip = element('div');
   tip.className = 'lesson-tip';
   const next = element('p', element('strong', 'Café · '), cards[1]?.objective ?? cafe?.skill ?? 'Try the skill with the barista.');
-  const ahead = element('details', element('summary', 'Next at the café and temple'), next,
-    element('p', element('strong', 'Temple · '), cards[2]?.objective ?? temple?.skill ?? 'Bring the steps together.'));
   const acknowledge = element('button', 'Got it');
   acknowledge.type = 'button';
   const explanation = element('div', element('small', provenance + ' · ' + (market?.skill ?? 'Market tip')),
@@ -92,12 +89,11 @@ export function mountLesson({ root, adventure }) {
     element('p', element('strong', 'Example · '), market?.example ?? example));
   if (urls.size) explanation.append(links);
   if (restored) {
-    tip.append(element('strong', 'Market lesson complete'), ahead);
-    ahead.open = true;
+    tip.append(element('strong', 'Market lesson complete'), next);
   } else {
-    tip.append(feedback, explanation, acknowledge, ahead);
+    tip.append(feedback, explanation, acknowledge);
   }
-  hud.append(element('header', route, count, toggle), bar, tip);
+  hud.append(element('header', title, count, toggle), bar, tip);
 
   function show(open) {
     if (disposed) return;
@@ -128,8 +124,7 @@ export function mountLesson({ root, adventure }) {
       if (hasText(turn.feedback) && turn.feedback !== result.effect) feedback.append(element('p', turn.feedback));
       if (result.saved === false) feedback.append(element('small', 'Not saved. This result is local to this session.'));
       if (result.next?.objective) next.replaceChildren(element('strong', 'Café · '), result.next.objective);
-      ahead.open = true;
-      tip.append(explanation);
+      tip.append(next, explanation);
       progress(3);
     } else if (status === 'playing') {
       feedback.replaceChildren(element('strong', 'Try again'),
@@ -147,6 +142,8 @@ export function mountLesson({ root, adventure }) {
   return {
     review: () => show(true),
     attempt,
+    // Once café practice starts, the mission owns its current goal and outcome.
+    practice() { next.remove(); },
     dispose() {
       disposed = true;
       toggle.onclick = acknowledge.onclick = null;

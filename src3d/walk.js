@@ -54,10 +54,10 @@ export function createWalk({ canvas, onPrompt, onFocus, onLeave }, makeEngine = 
     setActorState(id, next) {
       if (id === active) state = next;
     },
-    setMarketComplete(complete) {
+    setMarketComplete(complete, cafeComplete = false) {
       if (disposed) return;
       // A confirmed result may arrive while Mali is still speaking or after leaving.
-      district.setMarketComplete(complete);
+      district.setMarketComplete(complete, cafeComplete);
       interaction.setCompleted(complete);
     },
     leave: interaction.leave,

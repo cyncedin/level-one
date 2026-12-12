@@ -66,7 +66,18 @@ test('leaving a pending turn releases input, a late win updates the same walk, d
   result.resolve();
   await result.promise;
   assert.ok(scene.getObjectByName('Café • Open'));
+  const arrows = scene.getObjectsByProperty('isInstancedMesh', true)
+    .find(mesh => mesh.material.color.getHex() === 0xffd16a);
+  assert.ok(arrows?.material.visible);
+  walk.setMarketComplete(true, true);
+  assert.equal(arrows.material.visible, false);
+  player.position.set(8, 0, -4);
+  frame(0);
+  assert.equal(events.at(-1), 'barista');
+  assert.ok(scene.getObjectByName('Café • Open'));
   walk.setMarketComplete(false);
+  assert.equal(events.at(-1), null);
+  assert.equal(arrows.material.visible, false);
   assert.ok(scene.getObjectByName('Riverside Café'));
   walk.dispose();
   walk.dispose();

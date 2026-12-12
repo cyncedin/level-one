@@ -42,8 +42,11 @@ function fixture(adventure) {
     assert.equal(bar['aria-valuemax'], '3');
     assert.equal(bar.textContent, 'LearnPractiseApply');
     assert.equal(bar.children.filter(child => child.className === 'filled').length, stage);
-    assert.ok(root.all('header')[0].textContent.includes(stage + '/3'));
-    assert.ok(root.textContent.includes('Market · ' + (stage === 3 ? 1 : 0) + ' of 3 stops'));
+    const header = root.all('header')[0];
+    assert.equal(header.all('strong')[0].textContent, stage + '/3');
+    assert.equal(header.all('span')[0].textContent, adventure.mode === 'sample' ? 'Sample lesson' : 'Market lesson');
+    assert.doesNotMatch(root.textContent, /\bstops?\b|temple/i);
+    assert.ok(root.all('summary').every(node => node.textContent === 'Sources'));
   }
   return { ...lesson, root, check, tip, toggle: root.all('button')[0] };
 }
@@ -52,6 +55,7 @@ test('review, bad input and hints earn nothing; only acknowledgement fills Learn
   const { adventure, steps } = boundaryConversation();
   const { root, toggle, tip, review, check, attempt } = fixture(adventure);
   assert.match(tip.textContent, /Sample.*drive you/);
+  assert.ok(!tip.textContent.includes(adventure.cards[1].objective));
   toggle.onclick();
   assert.equal(tip.hidden, true);
   review();
@@ -89,6 +93,26 @@ test('confirmed retries replace feedback, stale replays cannot reopen or overwri
   for (const text of [win.feedback, win.result.effect, win.result.next.objective, 'Not saved']) {
     assert.ok(tip.textContent.includes(text));
   }
+  assert.ok(!tip.textContent.includes(adventure.cards[1].objective));
+});
+
+test('café practice retires the preview without changing the market debrief, even after restore', () => {
+  const { adventure, steps, progress } = boundaryConversation();
+  const current = fixture(adventure);
+  current.attempt(steps[1].turn);
+  for (const lesson of [current, fixture(progress)]) {
+    const objective = progress.cards[1].objective;
+    assert.ok(lesson.tip.textContent.includes(objective));
+    lesson.practice();
+    lesson.toggle.onclick();
+    lesson.review();
+    lesson.practice();
+    lesson.check(3);
+    assert.ok(!lesson.tip.textContent.includes(objective));
+    assert.ok(!lesson.tip.textContent.includes(progress.cards[2].objective));
+  }
+  assert.equal(current.root.all('blockquote')[0].textContent, steps[1].turn.result.quote);
+  assert.ok(current.tip.textContent.includes(steps[1].turn.result.effect));
 });
 
 test('legacy response, first-try win, restore, teardown and fresh goal', () => {
