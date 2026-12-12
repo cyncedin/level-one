@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level One · Chiang Mai</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:var(--font-sans,system-ui)}[hidden]{display:none!important}
+main{max-width:1440px;margin:auto;container-type:inline-size}
+.scene{position:relative;overflow:hidden;isolation:isolate;color:#fff9e9;border-radius:var(--radius,14px);aspect-ratio:16/10;background:#102625}
+img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(180deg,#07182388,transparent 22%,transparent 65%,#041b24d9 100%)}
+header,.bottom{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:10px}header{top:5%}.brand,.kicker,.badge{font-size:clamp(10px,1.55cqw,18px);letter-spacing:.16em;text-transform:uppercase;font-weight:750;text-shadow:0 1px 4px #001b24}.brand{display:flex;align-items:center;gap:8px}.brand:before{content:'✦';font-size:1.75em;color:#ffdb78}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.pin,.badge,.back,.choice{background:#081f25db;border:1px solid #fff6d742;backdrop-filter:blur(10px);border-radius:40px;font-size:clamp(12px,1.85cqw,22px);line-height:1.2;font-weight:550;padding:.65em 1em}
+.badge{font-size:clamp(10px,1.4cqw,17px);letter-spacing:.08em}
+.pin{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:.5em;padding:.35em .9em .35em .35em;box-shadow:0 3px 14px #0e232654;white-space:nowrap}
+.pin span{width:1.85em;height:1.85em;display:grid;place-items:center;border-radius:50%;background:#ffffff26;font-size:.95em;font-weight:bold}
+.pin.active,.cta{background:#ffdf8a;color:#262410;border-color:#ffefa9;font-weight:700;box-shadow:0 3px 16px #36190042,0 0 0 4px #ffd36c49}
+.pin.active span{background:#203537;color:#fff1b0}
+.pin:hover,.cta:hover,.choice:hover,.back:hover{background:#fff2c9;color:#163134}
+#market{left:23%;top:55%}#cafe{left:78%;top:44%}#summit{left:53%;top:25%}
+.bottom{bottom:6%;align-items:end}.kicker{color:#ffe69f;display:block;margin-bottom:.5em}
+h1,p{margin:0;font:500 clamp(23px,4.5cqw,66px)/1.06 Georgia,serif;letter-spacing:-.025em;text-shadow:0 2px 8px #122119}
+.cta{padding:.85em 1.25em;border-radius:40px;font-size:clamp(12px,1.95cqw,24px);flex:none}
+#dialog .shade{background:linear-gradient(#190e1155,transparent 22%,transparent 50%,#160e0cde 79%,#100c0bfa)}
+#dialog .bottom{display:block;bottom:5%}p{font-size:clamp(18px,3.1cqw,41px);line-height:1.2;max-width:36em}
+#actions{display:flex;gap:.7em;margin-top:2.2cqw;flex-wrap:wrap}.choice{background:#241e19bf;text-align:left;border-color:#ffedd687}
+@media(max-width:550px){
+.scene{aspect-ratio:4/5}#map img{object-fit:cover;height:64%;top:12%}#map .shade{background:linear-gradient(#0a2531 12%,transparent 25%,transparent 58%,#0a2531 76%)}
+#summit{top:29%}#market{top:49%;left:24%}#cafe{top:43%;left:76%}#map .bottom{align-items:start;flex-direction:column;bottom:4%;gap:13px}.pin{font-size:11px}
+#dialog img{height:75%;object-position:53% 50%}#dialog .shade{background:linear-gradient(#20120e80,transparent 19%,transparent 45%,#150e0c 74%)}
+#actions{flex-direction:column;gap:6px;margin-top:12px}.choice{text-align:center;padding:.7em}.badge{font-size:9px}.brand{font-size:10px}
+}
+#practice{background:#0b282b;color:#fff9e9;border-radius:14px;padding:clamp(18px,5cqw,64px);line-height:1.55}
+#practice article{max-width:46rem;margin:3cqw auto}
+#practice h2{font:500 clamp(27px,4.8cqw,56px)/1.05 Georgia,serif;margin:.4em 0 .65em}
+#practice h3{color:#ffe69f;font-size:1.08em}
+#practice p{font:400 clamp(16px,2.1cqw,22px)/1.55 system-ui;letter-spacing:0}
+#practice a{display:block;color:#abe4db;margin:.75em 0;overflow-wrap:anywhere}
+#practice .cta{margin-top:1.2em}
+#practice .back{margin-bottom:12px}
+#practice a:focus-visible{outline:2px solid white}
+</style></head>
+<body><main>
+<section id="map" class="scene" aria-label="Weltkarte">
+<img src="assets/chiang-mai.png" alt="Nachtmarkt, Café und Bergtempel im Abendlicht von Chiang Mai"><div class="shade"></div>
+<header><div class="brand">Level One</div><div class="badge" id="score">0 / 3</div></header>
+<button id="market" class="pin active"><span>1</span>Nachtmarkt</button>
+<button id="cafe" class="pin"><span>2</span>Flusscafé</button>
+<button id="summit" class="pin"><span>3</span>Bergtempel</button>
+<div class="bottom" aria-live="polite"><div><div class="kicker" id="area">Chiang Mai · Verhandeln</div><h1 id="title">Der erste Handel</h1></div>
+<button class="cta" id="start">Zum Markt →</button></div>
+</section>
+<section id="dialog" class="scene" aria-label="Marktstand" hidden>
+<img src="assets/mali.png" alt="Mali zeigt ihre geflochtene Tasche"><div class="shade"></div>
+<header><button class="back" id="back">← Karte</button><div class="badge">Budget 600 ฿</div></header>
+<div class="bottom" aria-live="polite"><div class="kicker" id="speaker"></div><p id="line"></p><div id="actions"></div></div>
+</section>
+<section id="practice" aria-label="Verhandlung in der Praxis" hidden>
+  <button class="back" id="return">← Karte</button>
+  <article aria-live="polite">
+    <div class="kicker">Praxisfall · Exa</div>
+    <h2>Was würdest du anbieten?</h2>
+    <p id="caseText"></p>
+    <div id="puzzle" hidden>
+      <h3>Welche Bedingung könntest du ändern, damit beide Seiten gewinnen?</h3>
+      <button class="cta" id="reveal">Einigung aufdecken →</button>
+    </div>
+    <div id="answer" hidden>
+      <h3>So haben sie sich geeinigt</h3>
+      <p id="deal"></p>
+      <h3>Quellen zum Nachlesen</h3>
+      <div id="links"></div>
+    </div>
+    <button class="cta" id="retry" hidden>Erneut versuchen</button>
+  </article>
+</section></main>
+<script>
+const el=id=>document.getElementById(id);
+const turns=[
+  ['Mali · Händlerin','„Für 800 Baht gehört dir mein letztes Stück.“',['Ich biete 600 Baht.',1],['Was ist dir beim Verkauf wichtig?',2]],
+  ['Mali · Händlerin','„Für 600 kann ich sie dir jetzt nicht mitgeben.“',['Warum gerade jetzt?',2],['Und wenn ich später wiederkomme?',2]],
+  ['Mali · Händlerin','„Bis acht brauche ich sie als Muster für neue Bestellungen.“',['600 Baht und ich hole sie um acht ab.',3],['Ich brauche sie sofort.',1]],
+  ['Mali · Abgemacht','„600 Baht und Abholung um acht. Bis später!“',['Was habe ich gelernt?',4]],
+  ['Level 1 geschafft','Du hast herausgefunden, was Mali braucht, und ihr Zeit statt mehr Geld angeboten.',['Praxisfall mit Exa →',5],['Zurück zur Karte',-1]]
+];
+let done=false;
+let pending;
+function showMap(){
+  pending?.abort();
+  el('practice').hidden=true;
+  el('dialog').hidden=true;el('map').hidden=false;
+  el('score').textContent=done?'1 / 3':'0 / 3';
+  el('market').firstElementChild.textContent=done?'✓':'1';
+  el('area').textContent='Chiang Mai · Verhandeln';
+  el('title').textContent=done?'Handel abgeschlossen':'Der erste Handel';
+  el('start').textContent=done?'Erneut spielen ↻':'Zum Markt →';
+}
+async function practice(){
+  const request = new AbortController();
+  pending = request;
+  el('dialog').hidden = true;
+  el('practice').hidden = false;
+  el('puzzle').hidden = el('answer').hidden = el('retry').hidden = true;
+  el('return').focus();
+  el('caseText').textContent = 'Exa sucht einen belegten Verhandlungsfall …';
+  if (location.protocol === 'file:') {
+    el('caseText').textContent = 'Starte Level One mit npm start und öffne die lokale Spieladresse für die Exa-Übung.';
+    return;
+  }
+  try {
+    const response = await fetch('/api/negotiation-case', {
+      method: 'POST', headers: { 'X-Level-One': 'practice' }, signal: request.signal
+    });
+    const data = await response.json();
+    if (request.signal.aborted) return;
+    if (!response.ok) {
+      if (data.error === 'missing_key') {
+        el('caseText').textContent = 'Der Exa-Schlüssel ist noch nicht eingerichtet. Dein Level bleibt abgeschlossen.';
+        return;
+      }
+      if (data.error === 'no_evidence') {
+        el('caseText').textContent = 'Exa hat keinen ausreichend belegten Fall gefunden.';
+        el('retry').hidden = false;
+        return;
+      }
+      throw new Error('Search unavailable');
+    }
+    el('caseText').textContent = data.conflict;
+    el('puzzle').hidden = false;
+    el('reveal').onclick = () => {
+      el('puzzle').hidden = true;
+      el('deal').textContent = data.agreement;
+      el('links').replaceChildren(...data.sources.map(source => {
+        const link = document.createElement('a');
+        link.href = source.url;
+        link.textContent = source.title + ' ↗';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        return link;
+      }));
+      el('answer').hidden = false;
+    };
+  } catch {
+    if (request.signal.aborted) return;
+    el('caseText').textContent = 'Die Suche ist gerade nicht erreichbar. Dein Level bleibt abgeschlossen.';
+    el('retry').hidden = false;
+  }
+}
+el('retry').onclick = practice;
+el('return').onclick = showMap;
+function play(i){
+  if(i===5)return practice();
+  if(i<0){showMap();el('start').focus({preventScroll:true});return}
+  if(i===3)done=true;
+  el('dialog').hidden=false;el('map').hidden=true;
+  const [who,line,...answers]=turns[i];
+  el('speaker').textContent=who;el('line').textContent=line;
+  el('actions').replaceChildren(...answers.map(([label,next])=>{
+    const button=document.createElement('button');
+    button.className='choice';button.textContent=label;button.onclick=()=>play(next);
+    return button;
+  }));
+  el('actions').firstElementChild.focus({preventScroll:true});
+}
+el('market').onclick=el('start').onclick=()=>play(0);
+el('back').onclick=showMap;
+for(const [id,description] of [['cafe','Im Café · Zuhören'],['summit','Am Tempel · Vermitteln']]){
+  el(id).onclick=()=>{
+    el('area').textContent='Ausblick · Im Entwurf ist Level 1 spielbar';
+    el('title').textContent=description;
+  };
+}
+document.addEventListener('keydown',event=>{if(event.key==='Escape')showMap()});
+</script></body></html>

@@ -1,0 +1,15 @@
+{
+  "name": "level-one",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "exa-js": "^2.30.0"
+  }
+}
