@@ -1,0 +1,119 @@
+.level-adventure {
+  --gold: #ffdf8a;
+  --edge: #ffe8ad42;
+  margin: auto;
+  max-width: 1280px;
+  background: #09272a;
+  color: #fff9e9;
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.level-adventure * { box-sizing: border-box }
+.level-adventure :is(h1,h2,p,blockquote) {
+  margin: 0;
+  color: inherit;
+  letter-spacing: normal;
+  text-shadow: none;
+  font: inherit;
+}
+.level-adventure h1 { font: 500 clamp(1.9rem,4cqw,3.6rem)/1.08 Georgia,serif; text-wrap: balance }
+.level-adventure h2,
+.level-adventure blockquote { font: 500 1.55rem/1.2 Georgia,serif }
+.level-adventure blockquote { white-space: pre-wrap; margin-bottom: .6rem }
+.level-adventure :is(button,input,summary) {
+  font: inherit;
+  min-height: 46px;
+  cursor: pointer;
+  color: inherit;
+  background: #12393b;
+  border: 1px solid var(--edge);
+  border-radius: 1.6rem;
+  padding: .65rem 1rem;
+}
+.level-adventure input {
+  flex: 1 1 13rem;
+  min-width: 0;
+  background: #fff9e9;
+  color: #09272a;
+  cursor: text;
+}
+.level-adventure button { touch-action: manipulation; user-select: none }
+.level-adventure .adv-mic { touch-action: none }
+.level-adventure .adv-primary { background: var(--gold); color: #102625; font-weight: 750 }
+.level-adventure button:disabled { opacity: .6; cursor: wait }
+.level-adventure :is(button:enabled,summary):hover { background: #fff2c9; color: #102625 }
+.level-adventure :is(button,input,a,summary):focus-visible { outline: 3px solid #94f5ed; outline-offset: 3px }
+.level-adventure a { color: #acece1 }
+.level-adventure :is(.adv-bar,.adv-row) { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem }
+.level-adventure .adv-bar { padding: .8rem 4%; justify-content: space-between }
+.level-adventure .adv-label {
+  display: block;
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.level-adventure .adv-art {
+  position: relative;
+  background: center / cover no-repeat;
+  aspect-ratio: 1672 / 941;
+}
+.level-adventure .adv-map { background-image: url('/assets/chiang-mai.png') }
+.level-adventure .adv-market { background-image: url('/assets/mali.png') }
+.level-adventure .adv-marker {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  width: clamp(2rem,4cqw,3rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #09272a;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 5px #09272a55;
+  font-weight: 800;
+}
+.level-adventure .adv-marker:first-child { left: 23%; top: 55%; background: var(--gold); color: #09272a }
+.level-adventure .adv-marker:nth-child(2) { left: 78%; top: 44% }
+.level-adventure .adv-marker:last-child { left: 53%; top: 25% }
+.level-adventure .adv-panel { display: grid; gap: 1rem; padding: 1.4rem 4%; position: relative }
+.level-adventure .adv-deck { display: grid; gap: 1rem }
+.level-adventure :is(.adv-card,.adv-evidence,.adv-hint:not(:empty)) {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: .5rem;
+  padding: 1.15rem;
+  background: #12393b;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  min-width: 0;
+}
+.level-adventure .adv-cup { width: 100% }
+.level-adventure .adv-log { max-height: 30vh; overflow-y: auto }
+.level-adventure .adv-line { font: 1.35rem/1.35 Georgia,serif; padding: .45rem 0 }
+.level-adventure .adv-line .adv-label { font-family: system-ui,sans-serif }
+.level-adventure .adv-hint:not(:empty) { background: #293954; border-radius: 1rem 1rem 1rem 0 }
+.level-adventure .adv-note { color: #ffe7aa }
+.level-adventure :is(.adv-hint,.adv-row,.adv-error):empty { display: none }
+.level-adventure .adv-status { min-height: 2.4rem; padding: 0 4%; color: #acece1 }
+.level-adventure .adv-error { padding: 0 4% 1rem }
+.level-adventure .adv-practice details { margin-top: 1rem }
+@container (min-width: 760px) {
+  .level-adventure .adv-deck { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .level-adventure .adv-map { margin-bottom: -20cqw }
+  .level-adventure .adv-map + .adv-panel {
+    padding-top: 7cqw;
+    background: linear-gradient(transparent,#09272af5 10cqw,#09272a 20cqw);
+  }
+  .level-adventure .adv-content:has(.adv-market) {
+    display: grid;
+    grid-template-columns: 45% 55%;
+    min-height: 46cqw;
+  }
+  .level-adventure .adv-market { aspect-ratio: auto; background-position: 50% center }
+  .level-adventure .adv-market + .adv-panel { align-content: center; padding: 2rem 6% }
+}
