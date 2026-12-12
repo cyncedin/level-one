@@ -81,6 +81,33 @@ test('an ordinary line cannot copy the winning alternative or reveal the discoun
   }
 });
 
+test('Grok must supply bounded lines, but evidence can be empty', async () => {
+  let schema;
+  await respond(turn('Maybe', { generateJSON: request => {
+    schema = request.schema;
+    return proposal;
+  } }));
+  for (const field of ['reply', 'winReply', 'effect']) {
+    assert.ok(schema.required.includes(field));
+    assert.equal(schema.properties[field].minLength, 1);
+    assert.equal(schema.properties[field].maxLength, 200);
+  }
+  assert.deepEqual(schema.properties.evidence, { type: 'string' });
+});
+
+test('a malformed or unsafe proposal cannot bypass validation as an unused alternative', async () => {
+  for (const fields of [
+    { reply: '' }, { reply: 'One. Two. Three.' }, { reply: 'x'.repeat(201) },
+    { winReply: null }, { winReply: '<b>Private</b>' }, { effect: 'HTTPS://example.org' },
+    { winReply: 'First. Second. Third. \u200b' }, { reply: 'Look\nhere', winReply: '' },
+  ]) {
+    await assert.rejects(respond(turn('A guess', {
+      brief: { ...brief, kind: 'general' },
+      generateJSON: () => ({ ...proposal, ...fields }),
+    })), /^(Error: (Invalid dialogue|Dialogue unavailable))$/);
+  }
+});
+
 test('the coach sees only public words and asks one question', async () => {
   const question = 'What does Mali think you agreed to?';
   const history = [{ ...opening, winReply: 'private' }, { speaker: 'coach', text: 'private' }, player('Maybe')];

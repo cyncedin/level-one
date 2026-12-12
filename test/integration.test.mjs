@@ -168,6 +168,65 @@ for (const [sample, conversation, objective, topic, note] of [
   });
 }
 
+for (const [sample, conversation, goal, attempt] of [
+  [explanationSample, explanationConversation, 'Explain melting ice', 'It disappears.'],
+  [discountSample, discountConversation, 'Calculate a 25% discount', '600 baht.'],
+]) {
+  test(sample().adventure.mechanic + ' keeps a valid follow-up when a success line is blank or too long', async t => {
+    const { text, turn } = conversation().steps[0];
+    const reply = 'Could you walk me through that?';
+    const proposal = { reply, winReply: turn.reply.text, effect: turn.result.effect, evidence: '', discovery: false };
+    let draft;
+    const generateJSON = t.mock.fn(({ input }) => input.goal ? sample() : draft);
+    const client = await connect(t, { generateJSON });
+    const { api } = client;
+    const { id, mode } = await api.create(goal);
+    assert.equal(mode, 'live');
+    for (const [answer, fields] of [
+      [attempt, { winReply: '' }],
+      [attempt, { winReply: 'I see. Thanks. That makes sense.' }],
+      [attempt, { effect: '   ' }],
+      ['I am not sure.', { evidence: 'I am not sure.' }],
+    ]) {
+      draft = { ...proposal, ...fields };
+      const retry = await api.turn(id, randomUUID(), answer);
+      assert.equal(retry.status, 'playing');
+      assert.equal(retry.reply.text, reply);
+      assert.equal(retry.result, undefined);
+    }
+    await rejected(client, api.progress(id), 404, 'not_found');
+    assert.doesNotMatch(JSON.stringify(client.responses), /winReply|That makes sense|privateBrief/);
+    draft = { ...proposal, evidence: text };
+    const win = await api.turn(id, 'finish', text);
+    assert.equal(win.status, 'completed');
+    assert.equal(win.reply.text, turn.reply.text);
+    assert.equal(win.result.quote, text);
+    assert.deepEqual(win.result.next, sample().privateBrief.guided);
+    assert.equal(generateJSON.mock.callCount(), 6);
+  });
+}
+
+test('a blank winReply preserves a verified discount win and never turns a price guess into one', async t => {
+  const { text, turn } = discountConversation().steps[0];
+  const reply = 'How did you work that out?';
+  const client = await connect(t, { generateJSON: ({ input }) => input.goal ? discountSample() : {
+    reply, winReply: '', effect: turn.result.effect, evidence: input.history.at(-1).text, discovery: false,
+  } });
+  const { api } = client;
+  const { id } = await api.create('Calculate a 25% discount');
+  const guess = await api.turn(id, 'guess', '600 baht.');
+  assert.equal(guess.status, 'playing');
+  assert.equal(guess.reply.text, reply);
+  await rejected(client, api.progress(id), 404, 'not_found');
+  const win = await api.turn(id, 'answer', text);
+  assert.equal(win.status, 'completed');
+  assert.equal(win.result.quote, text);
+  assert.equal(win.result.effect, turn.result.effect);
+  assert.match(win.reply.text, /know what to charge/);
+  assert.doesNotMatch(win.reply.text, /\d|hundred|criterion|winReply/);
+  assert.deepEqual((await api.progress(id)).completed, ['market']);
+});
+
 test('configured Grok and audio adapters process a WebM turn and speak only its approved reply', async t => {
   const key = randomUUID();
   Object.assign(process.env, { XAI_API_KEY: key, ELEVENLABS_API_KEY: key, WHISPER_MODEL_PATH: import.meta.filename });
