@@ -157,6 +157,38 @@ test('a later request for advance notice preserves the German player’s earlier
   assert.match(follow.reply.text, /früher/);
 });
 
+test('the barista accepts a clear refusal to close in English or German after an uncertain answer', async () => {
+  const { progress } = boundaryConversation();
+  for (const [uncertain, decline] of [
+    ['Maybe.', 'I can’t close the café tonight.'],
+    ['I’m not sure yet.', 'Sorry, I won’t be able to stay tonight.'],
+    ['Ich weiß es noch nicht.', 'Ich kann heute Abend nicht abschließen.'],
+    ['Vielleicht.', 'Tut mir leid, ich kann heute Abend nicht bleiben.'],
+  ]) {
+    const game = createGame({ loadProgress: () => progress });
+    await game.cafe(progress.id, 'hello', '');
+    const first = await game.cafe(progress.id, 'unsure', uncertain);
+    assert.equal(first.practice.state, 'active', uncertain);
+    const done = await game.cafe(progress.id, 'decline', decline);
+    assert.equal(done.practice.state, 'complete', decline);
+    assert.doesNotMatch(done.reply.text, /\?/);
+    assert.deepEqual(await game.progress(progress.id), progress);
+  }
+});
+
+test('questions and offers to close do not count as a café refusal', async () => {
+  const { progress } = boundaryConversation();
+  for (const text of [
+    'What if I can’t close tonight?', 'Ich kann heute nicht bleiben?',
+    'No problem, I can close tonight.', 'Kein Problem, ich kann heute abschließen.',
+  ]) {
+    const game = createGame({ loadProgress: () => progress });
+    await game.cafe(progress.id, 'hello', '');
+    const turn = await game.cafe(progress.id, 'answer', text);
+    assert.equal(turn.practice.state, 'active', text);
+  }
+});
+
 test('practice closes after three unresolved replies without granting a win or asking again', async () => {
   const game = createGame();
   const { id } = await game.create('Say no');
@@ -168,6 +200,27 @@ test('practice closes after three unresolved replies without granting a win or a
     if (attempt === 3) assert.doesNotMatch(turn.reply.text, /\?/);
   }
   assert.deepEqual((await game.progress(id)).completed, ['market']);
+});
+
+test('the barista pushes once, pauses after three attempts and can start a fresh practice round', async () => {
+  const { progress } = boundaryConversation();
+  const { id } = progress;
+  const game = createGame({ loadProgress: () => progress, generateJSON({ input }) {
+    return { reply: input.greeting ? greeting : 'Can I count on you? Are you sure?' };
+  } });
+  await game.cafe(id, 'open', '');
+  const first = await game.cafe(id, 'uncertain', 'Maybe.');
+  assert.equal(first.reply.text.match(/\?/g)?.length, 1);
+  const second = await game.cafe(id, 'again', 'Maybe.');
+  assert.equal(second.practice.state, 'active');
+  assert.doesNotMatch(second.reply.text, /\?/);
+  const last = await game.cafe(id, 'last', 'I do not know.');
+  assert.equal(last.practice.state, 'review');
+  assert.doesNotMatch(last.reply.text, /\?/);
+  const retry = await game.cafe(id, 'retry', '');
+  assert.equal(retry.practice.state, 'active');
+  assert.equal(retry.reply.text, greeting);
+  assert.equal((await game.cafe(id, 'decline', 'I cannot close tonight.')).practice.state, 'complete');
 });
 
 test('a worked answer ends an open-ended exercise without changing saved progress', async () => {

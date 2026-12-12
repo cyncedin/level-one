@@ -51,6 +51,12 @@
   font-weight: 650;
 }
 .talk-panel .talk-mic:active { background: #ffb75b; }
+.talk-panel .talk-restart {
+  background: #ffd795;
+  color: #302113;
+  font-weight: 650;
+  flex: none;
+}
 .talk-captions { margin-block: .6rem; max-height: 18dvh; overflow: auto; }
 .talk-player { color: #c0cedf; font-size: .9rem; }
 .talk-reply { font-size: 1.1rem; }

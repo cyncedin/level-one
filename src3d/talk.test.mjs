@@ -244,3 +244,117 @@ test('failed café greeting retries with the original request ID', async t => {
   assert.equal(h.find('reply').textContent, greeting.reply.text);
   assert.deepEqual(h.progress, []);
 });
+
+test('only accepted player turns count toward a pause and a fresh market attempt needs a click', async t => {
+  const turn = t.mock.fn(async (_id, _key, text) => {
+    if (text === 'No.') return win;
+    if (turn.mock.callCount() === 1) throw new Error();
+    return again;
+  });
+  const hint = t.mock.fn(() => ({ question: 'What can Mali plan?' }));
+  const h = setup(t, { turn, hint }, { adventure: {
+    ...adventure, cards: [{ objective: 'Decline the shift.' }],
+  } });
+  h.open('mali');
+  assert.match(h.find('practice').textContent, /Your goal.*Decline the shift/);
+  assert.equal(h.find('restart').textContent, '');
+  await h.type('Maybe');
+  await h.type('Maybe');
+  await h.find('hint').onclick();
+  assert.doesNotMatch(h.find('practice').textContent, /Final try/);
+  await h.type('I’m unsure.');
+  assert.match(h.find('practice').textContent, /Final try/);
+  await h.find('hint').onclick();
+  h.find('input').value = 'my draft';
+  await h.voice.send('Perhaps.');
+  assert.match(h.find('practice').textContent, /paused/);
+  assert.equal(h.find('restart').hidden, false);
+  assert.equal(h.find('restart').textContent, 'Try again');
+  assert.equal(h.find('input').disabled, true);
+  assert.equal(h.find('reply').textContent, '');
+  assert.deepEqual(h.played.map(([, line]) => line), ['start', 'again', 'again']);
+  h.voice.report('idle');
+  assert.equal(h.find('mic').disabled, true);
+  await h.voice.send('No.');
+  await h.find('hint').onclick();
+  assert.equal(hint.mock.callCount(), 2);
+  assert.equal(turn.mock.callCount(), 4);
+  assert.deepEqual(h.progress, [again, again, again]);
+  h.window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  h.open('mali');
+  assert.equal(h.find('input').disabled, true);
+  h.find('restart').onclick();
+  assert.equal(h.find('input').value, 'my draft');
+  assert.equal(h.find('input').disabled, false);
+  assert.equal(h.find('reply').textContent, adventure.opening.text);
+  assert.equal(h.find('restart').hidden, true);
+  assert.equal(turn.mock.callCount(), 4);
+  await h.type('No.');
+  assert.match(h.find('practice').textContent, /Market complete.*Esc.*arrows.*café/);
+  assert.deepEqual(h.progress, [again, again, again, win, win.result]);
+});
+
+test('a confirmed market win on the last try takes precedence over the pause', async t => {
+  const h = setup(t, { turn: (_id, _key, text) => text === 'No.' ? win : again });
+  h.open('mali');
+  await h.type('Maybe.');
+  await h.type('Perhaps.');
+  await h.type('No.');
+  assert.equal(h.find('restart').hidden, true);
+  assert.equal(h.find('reply').textContent, win.reply.text);
+  assert.match(h.find('practice').textContent, /Market complete/);
+  assert.deepEqual(h.progress, [again, again, win, win.result]);
+});
+
+test('café review retries once with a fresh greeting and keeps a spoken draft until completion', async t => {
+  const events = [], calls = [];
+  const h = setup(t, { cafe: async (_id, key, text) => {
+    calls.push({ key, text });
+    if (calls.length === 5) throw new Error();
+    const state = text === 'No.' ? 'complete' : calls.length === 4 ? 'review' : 'active';
+    return { ...greeting, practice: { state, goal: 'Decline tonight’s shift.' } };
+  } }, { onPractice: practice => events.push(practice.state) });
+  h.open('barista');
+  await settle();
+  await h.type('Maybe.');
+  await h.type('Perhaps.');
+  assert.match(h.find('practice').textContent, /Final try.*Your goal.*Decline/);
+  h.find('input').value = 'an unfinished reply';
+  await h.voice.send('Not sure.');
+  assert.match(h.find('practice').textContent, /paused/);
+  assert.doesNotMatch(h.find('practice').textContent, /complete/i);
+  await h.voice.send('No.');
+  assert.equal(calls.length, 4);
+  const restart = h.find('restart');
+  await Promise.all([restart.onclick(), restart.onclick()]);
+  assert.equal(calls.length, 5);
+  assert.equal(h.find('retry').hidden, false);
+  await h.find('retry').onclick();
+  assert.equal(calls[4].text, '');
+  assert.notEqual(calls[4].key, calls[0].key);
+  assert.deepEqual(calls[4], calls[5]);
+  assert.equal(h.find('input').value, 'an unfinished reply');
+  assert.match(h.find('practice').textContent, /^Your goal/);
+  await h.type('No.');
+  assert.match(h.find('practice').textContent, /Journey Complete!.*Practice complete.*Esc.*New goal/);
+  assert.equal(h.find('mic').disabled, true);
+  assert.equal(restart.hidden, true);
+  await restart.onclick();
+  await h.voice.send('again');
+  assert.equal(calls.length, 7);
+  assert.deepEqual(events, ['active', 'active', 'active', 'review', 'active', 'complete']);
+  assert.deepEqual(h.progress, []);
+});
+
+test('restored café completion needs no further greeting, speech, score or practice request', async t => {
+  const cafe = t.mock.fn();
+  const h = setup(t, { cafe }, { cafeComplete: true });
+  h.open('barista');
+  await h.voice.send('again');
+  assert.match(h.find('practice').textContent, /Journey Complete!.*Esc.*New goal/);
+  assert.equal(h.find('input').disabled, true);
+  assert.equal(h.find('restart').hidden, true);
+  assert.equal(cafe.mock.callCount(), 0);
+  assert.deepEqual(h.played, []);
+  assert.deepEqual(h.progress, []);
+});
