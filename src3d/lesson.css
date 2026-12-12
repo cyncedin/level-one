@@ -1,0 +1,79 @@
+.lesson-hud {
+  position: absolute;
+  inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
+  z-index: 2;
+  width: min(21rem, 29vw);
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid #fcdca34d;
+  border-radius: 16px;
+  background: #132531f7;
+  box-shadow: 0 5px 20px #08121c40;
+  color: #fff9ed;
+  font: 500 15px/1.42 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.lesson-hud header,
+.lesson-hud [role="progressbar"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.lesson-hud header strong { margin-left: auto; }
+.lesson-hud [role="progressbar"] { margin-top: 8px; }
+.lesson-hud [role="progressbar"] span {
+  flex: 1;
+  border-top: 6px solid #677984;
+  padding-top: 4px;
+  text-align: center;
+}
+
+.lesson-hud [role="progressbar"] .filled {
+  color: #ffda89;
+  border-color: currentColor;
+  font-weight: 750;
+}
+
+.lesson-hud button {
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 12px;
+  background: #ffda89;
+  color: #16232c;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lesson-hud header button { background: #324856; color: white; }
+.lesson-hud :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.lesson-tip {
+  max-height: min(55dvh, 30rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: 6px -4px 0;
+}
+
+.lesson-tip p, .lesson-tip blockquote { margin: 4px 0 10px; }
+.lesson-tip blockquote { white-space: pre-wrap; font-weight: 650; }
+.lesson-tip small { color: #ffda89; font-size: 14px; }
+.lesson-tip summary, .lesson-tip a { padding: 5px 0; color: #9be6da; cursor: pointer; }
+.lesson-tip a { display: block; text-decoration: underline; }
+.lesson-tip section:not(:empty) {
+  border-left: 3px solid #ffda89;
+  padding-left: 10px;
+}
+
+@media (max-width: 960px) {
+  .lesson-hud { width: min(22rem, 100% - 24px); }
+  .lesson-tip { max-height: max(5rem, 37dvh - 110px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-hud [role="progressbar"] span { transition: border-color 180ms ease; }
+}
