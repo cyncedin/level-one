@@ -20,7 +20,7 @@ Each character can push back once on a vague refusal. After two unsuccessful rep
 
 ## Rehearsal evidence · 12 December 2026
 
-**Physical audio.** Both NPCs heard English and answered through the laptop speakers on `1efa769` at 14:22 ICT. On `02eed93`, Space entered text in the focused field and the barista kept asking questions. Panagiotis confirmed Option worked on `d23eb44`. The latest build still needs a full human check of the microphone, both voices and the café finish.
+**Physical audio and finish.** Both NPCs heard English and answered through the laptop speakers on `1efa769` at 14:22 ICT. On `02eed93`, Space entered text in the focused field and the barista kept asking questions. Panagiotis confirmed Option worked after the hotkey fix. At 15:06 ICT he confirmed distinct voices and a clear **2/2** finish after the barista challenged a hesitant reply once and accepted a firm refusal.
 
 **Production rehearsal.** Chrome 159 used synthetic English speech through MediaRecorder, live Exa, Grok 4.20 planning, Grok 4.5 dialogue, Scribe v2, ElevenLabs playback and local Convex. The automated first reply was “Maybe.” The researched lesson cited [Mayo Clinic on assertiveness](https://www.mayoclinic.org/healthy-lifestyle/stress-management/in-depth/assertive/art-20044644). The original targets are at least 30 fps, under 2.5 seconds to speech and at most 160 seconds through a cold restore.
 
@@ -29,7 +29,9 @@ Each character can push back once on a vague refusal. After two unsuccessful rep
 | `69c6f6b` | 309 passed including Chrome | 30 fps | 3,531 / 4,165 / 5,032 / 5,430 | 72.062 s | The barista pushed back once on “I wish I could” and accepted the next direct answer. The cited Coach panel updated on all four turns. Both stops and restore passed. Speech exceeded 2.5 s. Rust stayed open on the first answer. |
 | `471cf54` | 307 passed including Chrome | 30 fps | 4,249 / 4,130 / 4,764 | 59.462 s | Both stops and same-tab restore succeeded. All three replies missed the speech target. The fresh rust lesson stayed in `playing` after the first typed answer. |
 
-The separate courtesy check accepted “Thanks, but no” and “Danke, aber nein” without a follow-up. In that check the café reached its 4.5-second provider limit and used labelled sample lines. The four spoken turns in the `69c6f6b` walkthrough used live dialogue. If the live rehearsal exits on the secondary rust check or the original speech target, use the printed timings and the confirmed two-stop outcome to distinguish those findings from a failed walk.
+**Live courtesy check on `8cfb8fe`.** A separate synthetic text run on port 3219 used the cited principle of direct, respectful communication. Both characters pushed back once on “Oh I wish I could, but unfortunately I can't.” Mali accepted “Thanks, but no.” The barista accepted “Danke, aber nein.” Both stopped without another question. No sample lines appeared on this run.
+
+**Known limits.** An earlier courtesy check reached the café’s 4.5-second provider limit and used labelled sample lines. The four spoken turns in the `69c6f6b` walkthrough used live dialogue. The live rehearsal keeps the original speech and secondary rust checks. Either can fail after a successful two-stop walk and save.
 
 ### Historical baselines
 
