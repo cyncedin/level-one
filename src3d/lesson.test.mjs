@@ -103,16 +103,30 @@ test('café practice retires the preview without changing the market debrief, ev
   for (const lesson of [current, fixture(progress)]) {
     const objective = progress.cards[1].objective;
     assert.ok(lesson.tip.textContent.includes(objective));
-    lesson.practice();
+    lesson.practice({ state: 'active', goal: 'Decline the closing shift.' });
     lesson.toggle.onclick();
     lesson.review();
-    lesson.practice();
+    lesson.practice({ state: 'complete' });
     lesson.check(3);
+    assert.equal(lesson.root.all('section')[0].textContent, '');
     assert.ok(!lesson.tip.textContent.includes(objective));
     assert.ok(!lesson.tip.textContent.includes(progress.cards[2].objective));
   }
   assert.equal(current.root.all('blockquote')[0].textContent, steps[1].turn.result.quote);
   assert.ok(current.tip.textContent.includes(steps[1].turn.result.effect));
+});
+
+test('a restored market has no lesson data to cite or invent for a café diagnosis', () => {
+  const { progress } = boundaryConversation();
+  const lesson = fixture(progress);
+  const feedback = 'The barista has a definite answer.';
+  lesson.practice({ state: 'complete', goal: 'Decline the shift.', feedback });
+  const coach = lesson.root.all('section')[0];
+  assert.match(coach.textContent, /Coach.*Why it worked/);
+  assert.ok(coach.textContent.includes(feedback));
+  assert.doesNotMatch(coach.textContent, /Principle|Researched|Sample/);
+  assert.equal(coach.all('a').length, 0);
+  lesson.check(3);
 });
 
 test('legacy response, first-try win, restore, teardown and fresh goal', () => {
@@ -147,7 +161,8 @@ function researched() {
     learning: { research: 'grounded', steps: [
       { place: 'market', skill: 'Decide', principle: 'Be clear.', example: 'I can’t lend my bike.',
         sourceIndexes: [1, 1, 2, 9] },
-      { place: 'cafe', skill: 'Repeat' }, { place: 'temple', skill: 'Combine' },
+      { place: 'cafe', skill: 'Repeat', principle: 'Acknowledge a new offer.', sourceIndexes: [0] },
+      { place: 'temple', skill: 'Combine' },
     ] },
   };
 }
@@ -159,6 +174,101 @@ test('lesson uses the indexed sources and distinguishes research from unverified
   assert.deepEqual(tip.all('details')[0].all('a').map(a => a.href), ['https://example.org/tip']);
   adventure.learning.research = 'unverified';
   assert.match(fixture(adventure).tip.textContent, /Unverified/);
+});
+
+function activeCoach(lesson, label, diagnosis, adventure) {
+  const [coach, ...others] = lesson.root.all('section').filter(node =>
+    node.role === 'status' && !node.hidden && node.textContent);
+  assert.ok(coach && !others.length && !lesson.tip.hidden);
+  assert.match(coach.className, /\blesson-coach\b/);
+  assert.equal(coach.className.includes('lesson-success'), label === 'Why it worked');
+  assert.equal(coach.all('small')[0].textContent, 'Coach');
+  assert.equal(coach.all('strong')[0].textContent, label);
+  assert.equal(coach.all('p')[0].textContent, diagnosis);
+  const principle = coach.all('div').find(node => node.className === 'lesson-principle');
+  assert.equal(principle.all('p')[0].textContent, adventure.learning.steps[0].principle);
+  assert.equal(coach.all('details').length, 0);
+  return coach;
+}
+
+test('Coach keeps the taught principle and its indexed citation beside only the current diagnosis', () => {
+  const { steps } = boundaryConversation();
+  const adventure = researched();
+  // Skip invalid indexes and unsafe links before the first usable source.
+  adventure.sources.push({ title: 'Login', url: 'https://user@example.org/source' });
+  adventure.learning.steps[0].sourceIndexes = [9, 2, 3, 1, 1];
+  const lesson = fixture(adventure);
+  const seen = [];
+  function checkCoach(stage, label, diagnosis) {
+    lesson.check(stage);
+    const coach = activeCoach(lesson, label, diagnosis, adventure);
+    for (const previous of seen) assert.ok(!coach.textContent.includes(previous));
+    seen.push(diagnosis);
+    const [link, ...others] = coach.all('a');
+    assert.equal(others.length, 0);
+    assert.equal(link.href, adventure.sources[1].url);
+    assert.equal(link.textContent, adventure.sources[1].title);
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+    assert.ok(!coach.textContent.includes(adventure.learning.steps[1].principle));
+  }
+
+  const retry = { ...steps[0].turn, feedback: 'Mali still expects you to cover her shift.' };
+  lesson.attempt(retry);
+  checkCoach(2, 'Try again', retry.feedback);
+  const win = { ...steps[1].turn, feedback: 'Mali knows to ask her sister.' };
+  lesson.attempt(win);
+  checkCoach(3, 'Why it worked', win.feedback);
+  const greeting = { state: 'active', goal: 'Decline the closing shift.' };
+  lesson.practice(greeting);
+  assert.ok(lesson.root.all('section').every(node => node.hidden || !node.textContent.includes(win.feedback)));
+  const debrief = lesson.root.all('button').find(button => button.textContent === 'Market debrief');
+  const evidence = lesson.root.all('blockquote')[0].parent;
+  assert.equal(debrief['aria-expanded'], 'false');
+  assert.equal(evidence.hidden, true);
+  debrief.onclick();
+  assert.equal(debrief['aria-expanded'], 'true');
+  assert.equal(evidence.hidden, false);
+  assert.ok(evidence.textContent.includes(win.feedback));
+  debrief.onclick();
+  assert.equal(evidence.hidden, true);
+  for (const [state, label, feedback] of [
+    ['active', 'Try again', 'The barista is unsure who will close.'],
+    ['review', 'For review', 'Your answer still leaves closing undecided.'],
+    ['complete', 'Why it worked', 'The barista can now arrange cover.'],
+  ]) {
+    lesson.practice({ ...greeting, state, feedback });
+    checkCoach(3, label, feedback);
+    if (state === 'review') {
+      lesson.practice(greeting);
+      assert.ok(lesson.root.all('section').every(node => node.hidden || !node.textContent.includes(feedback)));
+    }
+  }
+  assert.equal(lesson.root.all('blockquote')[0].textContent, win.result.quote);
+});
+
+test('Coach never credits a sample, unverified lesson or invalid market reference to a source', () => {
+  const { steps } = boundaryConversation();
+  const feedback = 'A clear refusal helps the other person plan.';
+  for (const [mode, research, indexes, provenance] of [
+    ['sample', 'unverified', [1], 'Sample'],
+    ['live', 'unverified', [1], 'Unverified'],
+    ['live', 'grounded', [2, 9], 'Unverified'],
+  ]) {
+    const adventure = researched();
+    adventure.mode = mode;
+    adventure.learning.research = research;
+    adventure.learning.steps[0].sourceIndexes = indexes;
+    const lesson = fixture(adventure);
+    lesson.attempt({ ...steps[1].turn, feedback });
+    for (const place of ['market', 'cafe']) {
+      if (place === 'cafe') lesson.practice({ state: 'complete', goal: 'Decline clearly.', feedback });
+      const coach = activeCoach(lesson, 'Why it worked', feedback, adventure);
+      assert.ok(coach.textContent.includes(provenance));
+      assert.equal(coach.all('a').length, 0);
+      lesson.check(3);
+    }
+  }
 });
 
 // Optional real layout check: install playwright-core locally and set LESSON_CHROME to Chrome.
@@ -187,6 +297,18 @@ test('laptop and narrow HUD keep the centre playable', { skip: !process.env.LESS
   }
   await page.getByText('Got it').click();
   assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '1');
+  const { steps } = boundaryConversation();
+  await page.evaluate(win => window.lesson.attempt(win), { ...steps[1].turn, feedback: 'Mali can arrange cover.' });
+  const coach = page.locator('.lesson-coach');
+  const citation = coach.getByRole('link', { name: 'Example source' });
+  assert.ok(await citation.isVisible());
+  await page.evaluate(() => window.lesson.practice({
+    state: 'active', goal: 'Decline the closing shift.', feedback: 'The barista is still unsure.',
+  }));
+  assert.ok(await citation.isVisible());
+  assert.equal(await citation.getAttribute('href'), 'https://example.org/tip');
+  assert.ok(await coach.getByText('The barista is still unsure.', { exact: true }).isVisible());
+  assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '3');
   await page.evaluate(() => window.lesson.dispose());
   assert.equal(await page.locator('aside').count(), 0);
 });

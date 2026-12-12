@@ -11,8 +11,9 @@ const cafeKey = 'level-one.cafe-complete';
 
 function marketObjective({ mechanic, cards, opening, learning }) {
   const { objective } = cards[0];
-  const task = [objective, opening?.text, learning?.steps[0]?.skill].join(' ');
-  if (mechanic === 'roleplay' && /\b(?:shift|(?:watch|cover|take over|mind|run) my stall|meinen Stand|Schicht)\b/i.test(task)) {
+  const task = [objective, opening?.text, learning?.steps[0]?.skill, learning?.steps[0]?.principle].join(' ');
+  const shift = /\b(?:shift|(?:watch|cover|take over|mind|run) my stall|my stall tonight|meinen Stand|Schicht)\b/i;
+  if (mechanic === 'roleplay' && shift.test(task)) {
     return 'Decline the shift tonight so Mali can find cover.';
   }
   return objective;
@@ -98,6 +99,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   const controls = element(world, 'div', 'world-controls', 'WASD or arrows to walk · Drag to look');
   let walk, lesson, talk, removeProps;
   let active = null;
+  let nearby = null;
   const restored = adventure.completed?.includes('market');
   const win = root.ownerDocument.defaultView;
   let cafe = restored ? adventure.cards[1] : null;
@@ -115,6 +117,12 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     removeProps?.();
     walk?.dispose();
     world.remove();
+  }
+
+  function showPrompt(id) {
+    nearby = id;
+    prompt.textContent = !id ? '' : id === 'mali' ? 'E · Talk to Mali'
+      : practice?.state === 'complete' ? 'E · Review with the barista' : 'E · Talk to the barista';
   }
 
   function directions() {
@@ -153,7 +161,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     cafe = next;
     // Keep the current visit, camera and voice binding through Mali's closing line.
     walk.setMarketComplete(true, practice?.state === 'complete');
-    if (practice) lesson.practice();
+    if (practice) lesson.practice(practice);
     directions();
     if (!practice && api.practice && isNegotiation(adventure)) offerCase(mission, api, signal);
   }
@@ -161,9 +169,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   try {
     walk = createWalk({
       canvas,
-      onPrompt(id) {
-        prompt.textContent = id ? 'E · Talk to ' + (id === 'mali' ? 'Mali' : 'the barista') : '';
-      },
+      onPrompt: showPrompt,
       onFocus(id) {
         active = id;
         directions();
@@ -175,7 +181,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
         if (signal.aborted) return;
         if (active === 'mali' && cafe) {
           // Free the view for the walk. Review still opens the full debrief.
-          guide.querySelector('.lesson-hud button[aria-expanded="true"]')?.click();
+          guide.querySelector('.lesson-hud header button[aria-expanded="true"]')?.click();
         }
         active = null;
         talk.close();
@@ -193,9 +199,11 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
       onPractice: value => {
         if (signal.aborted || !cafe || practice?.state === 'complete') return;
         practice = value;
-        lesson.practice();
+        lesson.practice(value);
         if (value.state === 'complete') {
           walk.setMarketComplete(true, true);
+          // A reply can finish after the player has already left the panel.
+          if (nearby) showPrompt(nearby);
           try { win.sessionStorage.setItem(cafeKey, adventure.id); } catch { /* In-memory win. */ }
         }
         directions();

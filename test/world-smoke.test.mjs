@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
+import { boundaryConversation } from '../fixtures/adventures.mjs';
 import { createGame } from '../lib/game.mjs';
 import { boundary, cafeDirections, refusal, viewport, walkThrough } from '../scripts/check-3d.mjs';
 import { gameServer } from '../server.mjs';
@@ -122,6 +123,7 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await progress(3, 1);
   assert.match(await read('.lesson-tip'), /Not saved/);
   assert.match(await read('.world-objective'), /check what they understood/i);
+  assert.equal((await read('.world-guide')).split(await read('.world-objective')).length, 2);
   assert.equal(await read('.world-destination'), cafeDirections);
   await leave();
   assert.equal(await read('.world-destination'), cafeDirections);
@@ -141,6 +143,7 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await progress(3, 2);
   await leave();
   await progress(3, 2);
+  assert.equal(await read('.world-prompt'), 'E · Review with the barista');
   await talk('Barista');
   assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
   assert.ok(await page.locator('.talk-input').isHidden());
@@ -168,12 +171,98 @@ test('sample walk, counter collision, two-way café and recovery without models 
     assert.equal((await turn.json()).practice.state, state);
     await progress(3, 1);
   }
+  assert.equal(await read('.world-destination'), 'Café practice incomplete');
+  assert.match(await read('.world-objective'), /Choose Try again/);
   assert.ok(await page.locator('.talk-input').isHidden());
   await leave();
   await progress(3, 1);
+  assert.match(await read('.world-objective'), /Press E.*Try again/);
   await talk('Barista');
   assert.ok(await page.locator('.talk-input').isHidden());
   await progress(3, 1);
+});
+
+test('the built world keeps the current coach, cited principle and next action in view at both stops', options, async t => {
+  const page = await open(t);
+  const { learn, move, talk, leave, progress, read } = walkThrough(page);
+  const { adventure, steps } = boundaryConversation();
+  const source = { title: 'Assertive communication and setting boundaries', url: 'https://example.org/assertiveness' };
+  adventure.mode = 'live';
+  adventure.sources = [{ title: 'Other topic', url: 'https://example.org/other' }, source];
+  adventure.learning.research = 'grounded';
+  adventure.learning.steps[0].sourceIndexes = [1];
+  const principle = adventure.learning.steps[0].principle;
+  const feedback = [
+    '“Maybe” leaves Mali waiting. Tell her directly whether she should find another person.',
+    'Your clear answer let Mali call her sister and arrange cover for tonight.',
+    '“I wish I could” softens your refusal. Give the barista a direct answer without an excuse.',
+    'You clearly declined the closing shift. The barista can now ask someone else.',
+  ];
+  // Use the shipped entry and controls with fixed public responses, without external providers.
+  await page.setContent('<link rel="stylesheet" href="/build/world.css"><main></main>');
+  await page.evaluate(async ({ adventure, steps, feedback }) => {
+    const { mountWorld } = await import('/build/world.js');
+    let marketTurn = 0, cafeTurn = 0;
+    mountWorld({
+      root: document.querySelector('main'), adventure,
+      voice: { bind() {}, stop() {}, play() {} },
+      api: {
+        async turn() {
+          return { ...steps[marketTurn].turn, feedback: feedback[marketTurn++] };
+        },
+        async cafe() {
+          const i = cafeTurn++;
+          return {
+            reply: { lineId: 'cafe-' + i, text: ['Can you help me close?', 'Can I count on you?', 'I’ll ask someone else.'][i] },
+            practice: { state: i === 2 ? 'complete' : 'active', goal: 'Decline the closing shift.',
+              ...(i && { feedback: feedback[i + 1] }) },
+          };
+        },
+      },
+      onFallback() { throw new Error('World failed to mount'); },
+    });
+  }, { adventure, steps, feedback });
+
+  async function reply(text, index, success) {
+    await page.locator('.talk-input').fill(text);
+    await page.keyboard.press('Enter');
+    const coach = page.locator('.lesson-coach');
+    await coach.filter({ hasText: feedback[index] }).waitFor();
+    const current = await coach.innerText();
+    assert.ok(current.includes(principle));
+    assert.ok(current.includes(success ? 'Why it worked' : 'Try again'));
+    assert.ok(!feedback.slice(0, index).some(message => current.includes(message)));
+    assert.equal(await page.locator('.lesson-coach.lesson-success').count(), Number(success));
+    const link = coach.getByRole('link', { name: source.title });
+    assert.equal(await link.getAttribute('href'), source.url);
+    for (const [width, height] of [[1366, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      for (const selector of ['.world-destination', '.world-reset', '.lesson-coach', '.lesson-principle a']) {
+        assert.ok(await page.locator(selector).evaluate(node => {
+          const box = node.getBoundingClientRect();
+          return box.width && box.height && [box.top + 1, box.bottom - 1].every(y =>
+            node.contains(document.elementFromPoint(box.x + box.width / 2, y)));
+        }), selector + ' clipped at ' + width + '×' + height);
+      }
+    }
+  }
+
+  await learn();
+  await move('w', 'Mali');
+  await talk('Mali');
+  await reply(steps[0].text, 0, false);
+  await progress(2, 0);
+  await reply(steps[1].text, 1, true);
+  await progress(3, 1);
+  assert.equal(await read('.world-destination'), cafeDirections);
+  await leave();
+  await move('d', 4950);
+  await move('w', 'barista');
+  await talk('Barista');
+  await reply('I wish I could, but unfortunately I can’t.', 2, false);
+  await progress(3, 1);
+  await reply('No, I cannot stay.', 3, true);
+  await progress(3, 2);
 });
 
 test('planning timeout retries the goal and no WebGL continues in 2D', options, async t => {
