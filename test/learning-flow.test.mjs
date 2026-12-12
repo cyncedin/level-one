@@ -179,6 +179,27 @@ test('offline coaching and clarification select guided practice without requirin
   }
 });
 
+test('boundary coaching stays usable when a question times out or quotes the player', async t => {
+  const { api, wire } = await connect(t, { generateJSON({ input, schema }) {
+    if (input.goal) return boundarySample();
+    if (schema.properties.question) {
+      if (input.history.length === 1) throw new DOMException('private provider error', 'TimeoutError');
+      return { question: 'What does "Maybe" mean to Mali?' };
+    }
+    return { reply: 'Can I count on you?', winReply: 'Thank you.', evidence: '', discovery: false,
+      effect: 'Mali plans ahead.' };
+  } });
+  const { id, mode } = await api.create(goal);
+  assert.equal(mode, 'live');
+  assert.equal((await api.hint(id)).question, 'What decision does Mali need to make tonight?');
+  assert.equal((await api.turn(id, 'maybe', 'Maybe.')).status, 'playing');
+  assert.equal((await api.hint(id)).question, 'What can Mali plan after hearing your answer?');
+  const win = await api.turn(id, 'no', 'No.');
+  assert.equal(win.status, 'completed');
+  assert.equal(win.result.next.objective, guided);
+  assert.doesNotMatch(JSON.stringify(wire), /private provider error|mean to Mali/);
+});
+
 test('a short private rubric shared with a teaching phrase cannot break a valid refusal', async t => {
   const draft = boundarySample();
   draft.privateBrief.criterion = 'Clear refusal';
