@@ -167,6 +167,23 @@ test('percentage lesson uses a separate worked example and rejects public answer
   await assert.rejects(planAdventure({ goal, generateJSON: () => unsafe }), /Adventure unavailable/);
 });
 
+test('the live discount schema offers exact worked examples without rounding the saving', async () => {
+  let examples;
+  const plan = discountSample();
+  plan.adventure.learning = draft().adventure.learning;
+  const { adventure } = await planAdventure({ goal: 'Understand percentages', generateJSON({ schema }) {
+    const lesson = schema.properties.adventure.properties.learning;
+    examples = lesson.properties.steps.items.properties.example.enum;
+    plan.adventure.learning.steps.forEach((step, index) => { step.example = examples[index]; });
+    return plan;
+  } });
+  assert.equal(examples.length, 3);
+  const [market, cafe, temple] = adventure.learning.steps.map(step => step.example);
+  assert.match(market, /10% off 50.*5.*45/);
+  assert.match(cafe, /20% off.*80.*64.*10.*70/);
+  assert.match(temple, /10% off.*90.*81.*100.*19/);
+});
+
 test('only the matching note supports the principle after an invalid middle URL', async () => {
   const research = () => ({
     notes: ['Assertiveness involves listening carefully.', 'Assertive people make decisions.', fact],
