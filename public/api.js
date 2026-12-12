@@ -134,7 +134,13 @@ export function createApi({ fetch: request = globalThis.fetch, onSaved, onExpire
       });
     },
     cafe(id, requestId, text) {
-      return post('cafe', { id, requestId, text }, data => ({ reply: line(data.reply) }));
+      return post('cafe', { id, requestId, text }, data => {
+        const reply = line(data.reply);
+        if (!Object.hasOwn(data, 'practice')) return { reply };
+        const { goal, state } = data.practice;
+        check(['active', 'complete', 'review'].includes(state));
+        return { reply, practice: { goal: publicText(goal), state } };
+      });
     },
     hint(id) {
       return post('hint', { id }, data => ({ question: publicText(data.question) }));

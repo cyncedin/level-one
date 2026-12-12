@@ -22,6 +22,13 @@
 .talk-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .talk-panel [hidden], .talk-captions > :empty { display: none; }
 .talk-name { color: #ffd795; }
+.talk-practice:not(:empty) {
+  margin-top: .5rem;
+  color: #9fe5db;
+  font-size: .92rem;
+  font-weight: 650;
+  flex: none;
+}
 .talk-status { flex: 1; font-size: .82rem; }
 .talk-panel :is(input, button) {
   border-radius: .6rem;

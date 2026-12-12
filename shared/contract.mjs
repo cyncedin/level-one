@@ -173,7 +173,9 @@ export const requests = Object.freeze({
   progress: byId,
   speech: record({ id: text, lineId: text }),
 });
-export const validateCafe = record({ reply: validateLine });
+export const validateCafe = record({ reply: validateLine }, {
+  practice: record({ goal: publicText, state: oneOf('active', 'complete', 'review') }),
+});
 export const validateHint = record({ question: publicText });
 export const validateTranscript = record({ text });
 export const validateError = record({ error: text });

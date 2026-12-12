@@ -1,5 +1,5 @@
 // world.js imports talk.css alongside the other scene styles.
-export function mountTalk({ root, api, voice, adventure, onState, onComplete, onExit, onEvaluated }) {
+export function mountTalk({ root, api, voice, adventure, onState, onComplete, onExit, onEvaluated, onPractice }) {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const { id, opening } = adventure;
@@ -43,6 +43,8 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     const mute = element('button', 'mute');
     const leave = element('button', 'leave', 'Leave · Esc');
     header.append(element('strong', 'name', chat.name), status, mute, leave);
+    const practice = element('div', 'practice');
+    practice.setAttribute('role', 'status');
     const captions = element('div', 'captions');
     captions.lang = 'en';
     captions.setAttribute('aria-live', 'polite');
@@ -64,7 +66,9 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     const hint = element('button', 'hint', 'Ask coach');
     const retry = element('button', 'retry', 'Retry greeting');
     controls.append(mic, market ? hint : retry);
-    panel.append(header, captions, form, controls);
+    panel.append(header);
+    if (!market) panel.append(practice);
+    panel.append(captions, form, controls);
     root.append(panel);
 
     const events = new AbortController();
@@ -82,6 +86,12 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
     }, { signal: events.signal });
 
     function render() {
+      if (chat.practice) {
+        const { state, goal } = chat.practice;
+        practice.textContent = state === 'complete' ? '✓ Practice complete · Esc to leave'
+          : state === 'review' ? 'Practice finished · Esc to leave'
+          : 'Your goal · ' + goal;
+      }
       player.textContent = chat.text && !chat.result ? 'You · ' + chat.text : '';
       reply.textContent = chat.line?.text ?? (chat.done ? 'Market complete' : '');
       coach.textContent = chat.question ? 'Coach · ' + chat.question : '';
@@ -163,6 +173,10 @@ export function mountTalk({ root, api, voice, adventure, onState, onComplete, on
         if (market && response.status === 'completed') {
           chat.done = true;
           chat.result = response.result;
+        } else if (!market && response.practice) {
+          chat.practice = response.practice;
+          chat.done = response.practice.state !== 'active';
+          onPractice?.(response.practice);
         }
       }
       if (active?.chat === chat) active.render();

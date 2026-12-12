@@ -22,7 +22,9 @@ test('sample café requires a confirmed win, reacts to the player and keeps issu
   await game.turn(id, 'market', refusal);
   await assert.rejects(game.cafe(id, 'market', refusal), conflict);
   const before = await game.progress(id);
-  const { reply } = await game.cafe(id, 'hi', '');
+  const { reply, practice } = await game.cafe(id, 'hi', '');
+  assert.equal(practice.state, 'active');
+  assert.match(practice.goal, /Decline.*favour/);
   assert.match(reply.text, /Sample.*close the café.*in return/);
   assert.equal(game.speakerFor(id, opening.lineId), 'mali');
   assert.equal(game.speakerFor(id, reply.lineId), 'barista');
@@ -32,7 +34,10 @@ test('sample café requires a confirmed win, reacts to the player and keeps issu
     assert.throws(() => read(id, 'invented'), missing);
   }
   assert.match((await game.cafe(id, 'one', 'Maybe')).reply.text, /count on you/);
-  assert.match((await game.cafe(id, 'two', refusal)).reply.text, /ask someone else/);
+  const finish = await game.cafe(id, 'two', refusal);
+  assert.match(finish.reply.text, /ask someone else/);
+  assert.equal(finish.practice.state, 'complete');
+  assert.deepEqual(await game.cafe(id, 'two', refusal), finish);
   assert.deepEqual(await game.progress(id), before);
   await assert.rejects(game.turn(id, 'again', refusal), conflict);
   await game.hint(other.id);
@@ -118,9 +123,12 @@ test('a guided decision and check-back get a concrete answer, never another requ
   await game.cafe(id, 'hello', '');
   await game.cafe(id, 'maybe', 'Maybe.');
   const decline = 'No, I cannot stay. Are we clear on that?';
-  assert.equal((await game.cafe(id, 'no', decline)).reply.text, reply);
+  const done = await game.cafe(id, 'no', decline);
+  assert.equal(done.reply.text, reply);
+  assert.equal(done.practice.state, 'complete');
   const next = await game.cafe(id, 'who', 'Who will lock up?');
-  assert.match(next.reply.text, /Pim.*How/);
+  assert.equal(next.reply.text, 'Pim will lock up.');
+  assert.equal(next.practice.state, 'complete');
   assert.match(prompts[0].instructions, /close the café tonight/);
   assert.match(prompts[2].instructions, /They declined/);
   assert.doesNotMatch(prompts[2].instructions, /Ask for help/);
@@ -140,12 +148,41 @@ test('a later request for advance notice preserves the German player’s earlier
   } });
   await game.cafe(progress.id, 'hi', '');
   const first = await game.cafe(progress.id, 'answer', 'Danke für das Angebot, aber ich kann heute Abend nicht bleiben.');
-  assert.match(first.reply.text, /Wann soll ich/);
+  assert.equal(first.reply.text, 'In Ordnung, ich schließe heute allein.');
+  assert.equal(first.practice.state, 'complete');
   const follow = await game.cafe(progress.id, 'future', 'Bitte frag mich einen Tag vorher.');
   assert.match(prompts[1], /They declined/);
   assert.match(prompts[2], /already said no/);
   assert.doesNotMatch(follow.reply.text, /mein Nein|\?/);
   assert.match(follow.reply.text, /früher/);
+});
+
+test('practice closes after three unresolved replies without granting a win or asking again', async () => {
+  const game = createGame();
+  const { id } = await game.create('Say no');
+  await game.turn(id, 'market', refusal);
+  await game.cafe(id, 'open', '');
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const turn = await game.cafe(id, 'maybe-' + attempt, 'Maybe.');
+    assert.equal(turn.practice.state, attempt < 3 ? 'active' : 'review');
+    if (attempt === 3) assert.doesNotMatch(turn.reply.text, /\?/);
+  }
+  assert.deepEqual((await game.progress(id)).completed, ['market']);
+});
+
+test('a worked answer ends an open-ended exercise without changing saved progress', async () => {
+  const { progress } = discountConversation();
+  const game = createGame({ loadProgress: () => progress,
+    generateJSON({ input, schema }) {
+      if (input.greeting) return { reply: 'Which lunch deal saves more?' };
+      assert.ok(schema.required.includes('resolved'));
+      return { reply: 'I’ll use the flat discount. What about the next order?', resolved: true };
+    } });
+  await game.cafe(progress.id, 'hi', '');
+  const end = await game.cafe(progress.id, 'solved', '25% of 180 is 45, so the flat 50 saves five more.');
+  assert.equal(end.practice.state, 'complete');
+  assert.equal(end.reply.text, 'I’ll use the flat discount.');
+  assert.deepEqual(await game.progress(progress.id), progress);
 });
 
 test('the café respects a German no and rejects branded, repeated and pressuring lines', async () => {

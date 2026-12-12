@@ -88,6 +88,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   let walk, lesson, talk, removeProps;
   let active = null;
   let complete = false;
+  let practice;
 
   function cleanup() {
     if (signal.aborted) return;
@@ -104,6 +105,10 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     controls.hidden = !!active;
     if (!complete) {
       destination.textContent = active ? 'Night Market · Mali' : 'Find Mali at the red stall';
+    } else if (practice && practice.state !== 'active') {
+      destination.textContent = practice.state === 'complete' ? 'Café practice complete' : 'Café practice finished';
+      objective.textContent = active ? 'Press Esc to keep walking.'
+        : 'Keep exploring or choose New goal to practise another skill.';
     } else if (active === 'barista') {
       destination.textContent = 'Riverside Café · Practice';
     } else {
@@ -157,6 +162,11 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
       onState: walk.setActorState,
       onEvaluated: lesson.attempt,
       onComplete: result => unlock(result.next),
+      onPractice: value => {
+        practice = value;
+        objective.textContent = value.goal;
+        directions();
+      },
       onExit: walk.leave,
     });
     objective.textContent = adventure.cards[0].objective;

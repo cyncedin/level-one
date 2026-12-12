@@ -175,13 +175,18 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     await approach('Barista');
     await unobstructed();
     assert.match(await read('.talk-reply'), /close the café/);
+    assert.match(await read('.talk-practice'), /Your goal.*Decline/);
     assert.equal(await page.locator('.talk-hint').count(), 0);
     await reply('No, I cannot stay.');
     await page.getByText(/ask someone else to close/).waitFor();
+    assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
+    assert.ok(await page.locator('.talk-input').isHidden());
+    assert.ok(await page.locator('.talk-mic').isHidden());
     await page.getByText('Speaking', { exact: true }).waitFor();
     assert.equal(speakers.at(-1).speaker, 'barista');
     await button('Leave · Esc').click();
     assert.ok(await page.evaluate(() => window.lastAudio.paused));
+    assert.match(await read('.world-destination'), /Café practice complete/);
     await press('e');
     assert.match(await read('.talk-reply'), /ask someone else/);
     assert.equal(calls.filter(path => path === '/api/cafe').length, 2);
