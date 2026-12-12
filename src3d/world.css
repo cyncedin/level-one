@@ -1,0 +1,132 @@
+.world {
+  --inset: clamp(12px, 1.5vw, 24px);
+  --guide: clamp(18rem, 25vw, 22rem);
+  --ink: #10252ff2;
+  --edge: #ffda8940;
+  --gold: #ffda89;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff9ed;
+  background: #142635;
+  font: 500 15px/1.4 system-ui, sans-serif;
+}
+
+.world-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.world-view:active { cursor: grabbing; }
+.world:has(.talk-panel) .world-view { cursor: default; }
+
+.world-guide, .world-actions, .world-controls, .world-prompt, .world .talk-panel {
+  position: absolute;
+  background: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: 0 5px 20px #08121c40;
+}
+.world-guide {
+  inset: var(--inset) auto auto var(--inset);
+  width: var(--guide);
+  max-height: calc(100% - 5rem - var(--inset));
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.world-mission {
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--edge);
+  max-height: 30dvh;
+  overflow: auto;
+}
+.world-destination { display: block; color: var(--gold); font-size: 1rem; }
+.world-guide p { margin: .35rem 0 0; }
+.world .lesson-hud {
+  position: static;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+/* The route has its own counter, separate from the three lesson segments. */
+.world .lesson-hud header span { display: none; }
+.world .lesson-hud header::before { content: 'Market lesson'; font-weight: 700; }
+.world .lesson-tip { max-height: none; }
+.world .lesson-tip p { margin-bottom: .65rem; }
+.world .lesson-tip section:not(:empty) { margin-bottom: .75rem; }
+
+.world-actions {
+  top: var(--inset);
+  right: var(--inset);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  font-size: 14px;
+}
+.world-score { color: var(--gold); font-weight: 700; padding-inline: 8px; }
+.world-actions button, .world-case button {
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 11px;
+  background: #324856;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.world button:enabled:hover { filter: brightness(1.15); }
+.world :is(button, summary, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.world-case { margin-top: .5rem; }
+.world-case summary, .world-case a { color: #9be6da; cursor: pointer; margin-top: .35rem; }
+.world-case a { display: block; }
+.world-controls, .world-prompt {
+  bottom: var(--inset);
+  padding: 9px 14px;
+  pointer-events: none;
+}
+.world-controls { left: var(--inset); font-size: 14px; }
+.world-prompt {
+  inset-inline: 0;
+  margin: auto;
+  width: fit-content;
+  color: var(--gold);
+  font-weight: 750;
+  font-size: 1.1rem;
+  border-color: currentColor;
+}
+.world-prompt:empty { display: none; }
+
+.world .talk-panel {
+  bottom: var(--inset);
+  max-height: 41dvh;
+  width: min(36rem, 100% - var(--guide) - 3 * var(--inset));
+  left: max(var(--guide) + 2 * var(--inset), 50% - 18rem);
+  right: auto;
+}
+.world .talk-leave { color: var(--gold); }
+.world .talk-captions { margin-block: .5rem; }
+.world .talk-evidence { margin-bottom: 0; }
+/* The open debrief already shows the quote and its consequence. */
+.world:has(.lesson-tip:not([hidden])) .talk-evidence { display: none; }
+
+@media (max-width: 760px) {
+  .world { --guide: min(20rem, 100% - 2 * var(--inset)); }
+  .world-actions { left: var(--inset); justify-content: space-between; font-size: 13px; }
+  .world-actions button { padding: 6px 8px; }
+  .world-score { padding-inline: 3px; }
+  .world-guide { top: 4rem; max-height: calc(43dvh - 4rem); }
+  .world-mission { max-height: 11dvh; padding: 6px 12px; }
+  .world .lesson-hud { padding: 6px 12px; }
+  .world .lesson-hud [role="progressbar"] { margin-top: 4px; }
+  .world .talk-panel { inset-inline: var(--inset); width: auto; }
+  .world-prompt { bottom: 4rem; }
+}
