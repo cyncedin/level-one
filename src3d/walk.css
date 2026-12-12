@@ -1,0 +1,47 @@
+.walk-preview {
+  margin: 0;
+  color: #fff6e2;
+  background: #162431;
+  font: 600 1rem/1.4 system-ui, sans-serif;
+}
+.walk-preview canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  cursor: grab;
+}
+.walk-preview canvas:active { cursor: grabbing; }
+.walk-preview :is(header, footer, aside) {
+  position: fixed;
+  padding: .65rem 1rem;
+  background: #142335ed;
+  border: 1px solid #ffdc9240;
+  border-radius: .9rem;
+  box-shadow: 0 .3rem 1.5rem #0f172838;
+  pointer-events: none;
+}
+.walk-preview header { inset: 1rem auto auto 1rem; max-width: calc(100% - 4rem); }
+.walk-preview small { display: block; color: #ffd482; margin-bottom: .2rem; }
+.walk-preview footer { bottom: 1rem; left: 1rem; font-size: .85rem; }
+.walk-preview aside {
+  inset: auto 0 12%;
+  margin-inline: auto;
+  width: fit-content;
+  text-align: center;
+}
+.walk-preview aside:has(#prompt:empty):has(#focus:empty) { display: none; }
+.walk-preview #prompt { color: #ffd482; }
+.walk-preview button:not([hidden]) {
+  display: block;
+  margin: .5rem auto 0;
+  padding: .45rem .85rem;
+  font: inherit;
+  color: #182235;
+  background: #ffd482;
+  border: 0;
+  border-radius: .55rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.walk-preview button:focus-visible { outline: 3px solid white; }
