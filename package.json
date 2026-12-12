@@ -10,6 +10,8 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@google/model-viewer": "4.4.0",
+    "convex": "1.51.2",
     "exa-js": "^2.30.0"
   }
 }
