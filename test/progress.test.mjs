@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getFunctionName } from 'convex/server';
 import { record, resume } from '../convex/progress.js';
+import schema from '../convex/schema.js';
 import { createProgressStore, newAdventureId } from '../lib/progress.mjs';
 
 function completion() {
@@ -24,7 +25,9 @@ function fakeConvex() {
       assert.equal(table, 'progress');
       return {
         withIndex(name, select) {
-          assert.equal(name, 'by_id');
+          assert.equal(name, 'by_adventure_id');
+          const index = schema.tables.progress.export().indexes.find(item => item.indexDescriptor === name);
+          assert.deepEqual(index?.fields, ['id']);
           const [field, id] = select({ eq: (key, value) => [key, value] });
           const matches = rows.filter(row => row[field] === id);
           assert.ok(matches.length <= 1);

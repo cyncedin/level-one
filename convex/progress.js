@@ -4,7 +4,7 @@ import { fields } from './schema.js';
 import { publicProgress, validId } from './public.js';
 
 function find(db, id) {
-  return db.query('progress').withIndex('by_id', q => q.eq('id', id)).unique();
+  return db.query('progress').withIndex('by_adventure_id', q => q.eq('id', id)).unique();
 }
 
 export async function record({ db }, args) {
