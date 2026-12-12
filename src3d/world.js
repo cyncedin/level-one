@@ -6,6 +6,18 @@ import './lesson.css';
 import './talk.css';
 import './world.css';
 
+// Only the market is saved remotely. Remember a café win for this tab's restored adventure.
+const cafeKey = 'level-one.cafe-complete';
+
+function marketObjective({ mechanic, cards, opening, learning }) {
+  const { objective } = cards[0];
+  const task = [objective, opening?.text, learning?.steps[0]?.skill].join(' ');
+  if (mechanic === 'roleplay' && /\b(?:shift|(?:watch|cover|take over|mind|run) my stall|meinen Stand|Schicht)\b/i.test(task)) {
+    return 'Decline the shift tonight so Mali can find cover.';
+  }
+  return objective;
+}
+
 function element(parent, tag, className, text = '') {
   const node = parent.ownerDocument.createElement(tag);
   node.className = className;
@@ -69,7 +81,6 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const world = element(root, 'div', 'world');
-  if (adventure.mode === 'sample') world.classList.add('world-sample');
   const canvas = element(world, 'canvas', 'world-view');
   canvas.tabIndex = -1;
   canvas.setAttribute('aria-label', 'Chiang Mai night market and riverside café');
@@ -80,15 +91,20 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
   const objective = element(mission, 'p', 'world-objective');
   const nav = element(world, 'nav', 'world-actions');
   nav.setAttribute('aria-label', 'Adventure');
-  const score = element(nav, 'output', 'world-score', '0 / 3 stops complete');
+  const score = element(nav, 'output', 'world-score');
   const map = element(nav, 'button', '', '2D map');
-  const reset = element(nav, 'button', '', 'New goal');
+  const reset = element(nav, 'button', 'world-reset', 'New goal');
   const prompt = element(world, 'output', 'world-prompt');
   const controls = element(world, 'div', 'world-controls', 'WASD or arrows to walk · Drag to look');
   let walk, lesson, talk, removeProps;
   let active = null;
-  let complete = false;
+  const restored = adventure.completed?.includes('market');
+  const win = root.ownerDocument.defaultView;
+  let cafe = restored ? adventure.cards[1] : null;
   let practice;
+  try {
+    if (restored && win.sessionStorage.getItem(cafeKey) === adventure.id) practice = { state: 'complete' };
+  } catch { /* The walk also works without browser storage. */ }
 
   function cleanup() {
     if (signal.aborted) return;
@@ -103,31 +119,43 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
 
   function directions() {
     controls.hidden = !!active;
-    if (!complete) {
-      destination.textContent = active ? 'Night Market · Mali' : 'Find Mali at the red stall';
-    } else if (practice && practice.state !== 'active') {
-      destination.textContent = practice.state === 'complete' ? 'Café practice complete' : 'Café practice finished';
-      objective.textContent = active ? 'Press Esc to keep walking.'
-        : 'Keep exploring or choose New goal to practise another skill.';
+    const finished = practice?.state === 'complete';
+    score.textContent = (finished ? 2 : cafe ? 1 : 0) + ' / 2 stops complete';
+    objective.hidden = finished;
+    if (finished) {
+      destination.textContent = 'Journey Complete!';
+      objective.textContent = '';
+      if (!mission.classList.contains('world-complete')) {
+        mission.classList.add('world-complete');
+        mission.querySelector('.world-case')?.remove();
+        element(mission, 'p', 'world-result', 'You completed the Night Market and Riverside Café.');
+        mission.append(reset);
+        mission.scrollTop = 0;
+      }
+    } else if (!cafe) {
+      destination.textContent = active ? 'Night Market · Mali' : 'Find Mali at the red stall and press E';
+      objective.textContent = marketObjective(adventure);
+    } else if (practice?.state === 'review') {
+      destination.textContent = 'Café practice incomplete';
+      objective.textContent = active === 'barista' ? 'Choose Try again to practise with the barista.'
+        : 'Press E at the barista, then choose Try again.';
     } else if (active === 'barista') {
       destination.textContent = 'Riverside Café · Practice';
+      objective.textContent = practice?.goal ?? cafe.objective;
     } else {
-      destination.textContent = active ? 'Esc to leave · Follow the gold arrows'
-        : 'Follow the gold arrows to the café';
+      destination.textContent = 'Market complete — follow the arrows to the Café';
+      objective.textContent = practice?.goal ?? cafe.objective;
     }
   }
 
-  function unlock(cafe) {
-    if (complete || signal.aborted) return;
-    complete = true;
+  function unlock(next) {
+    if (signal.aborted) return;
+    cafe = next;
     // Keep the current visit, camera and voice binding through Mali's closing line.
-    walk.setMarketComplete(true);
-    score.textContent = '1 / 3 stops complete';
-    objective.textContent = cafe.objective;
-    // The revised brief is already pinned above the lesson.
-    guide.querySelector('.lesson-tip > details')?.removeAttribute('open');
+    walk.setMarketComplete(true, practice?.state === 'complete');
+    if (practice) lesson.practice();
     directions();
-    if (api.practice && isNegotiation(adventure)) offerCase(mission, api, signal);
+    if (!practice && api.practice && isNegotiation(adventure)) offerCase(mission, api, signal);
   }
 
   try {
@@ -145,7 +173,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
       },
       onLeave() {
         if (signal.aborted) return;
-        if (active === 'mali' && complete) {
+        if (active === 'mali' && cafe) {
           // Free the view for the walk. Review still opens the full debrief.
           guide.querySelector('.lesson-hud button[aria-expanded="true"]')?.click();
         }
@@ -157,23 +185,32 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
     });
     removeProps = mountProps(walk.scene, walk.anchors);
     lesson = mountLesson({ root: guide, adventure });
-    talk = mountTalk({
-      root: world, api, voice, adventure,
+    const conversation = {
+      root: world, api, voice, adventure, cafeComplete: practice?.state === 'complete',
       onState: walk.setActorState,
       onEvaluated: lesson.attempt,
       onComplete: result => unlock(result.next),
       onPractice: value => {
+        if (signal.aborted || !cafe || practice?.state === 'complete') return;
         practice = value;
-        objective.textContent = value.goal;
+        lesson.practice();
+        if (value.state === 'complete') {
+          walk.setMarketComplete(true, true);
+          try { win.sessionStorage.setItem(cafeKey, adventure.id); } catch { /* In-memory win. */ }
+        }
         directions();
       },
       onExit: walk.leave,
-    });
-    objective.textContent = adventure.cards[0].objective;
-    directions();
-    if (adventure.completed?.includes('market')) unlock(adventure.cards[1]);
+    };
+    talk = mountTalk(conversation);
+    if (cafe) unlock(cafe);
+    else directions();
     map.addEventListener('click', () => { cleanup(); onFallback(); }, { signal });
-    reset.addEventListener('click', () => { cleanup(); onReset(); }, { signal });
+    reset.addEventListener('click', () => {
+      try { win.sessionStorage.removeItem(cafeKey); } catch { /* No storage access. */ }
+      cleanup();
+      onReset();
+    }, { signal });
     canvas.focus({ preventScroll: true });
   } catch {
     cleanup();

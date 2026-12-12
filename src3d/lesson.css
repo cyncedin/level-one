@@ -23,6 +23,7 @@
   font-size: 14px;
 }
 
+.lesson-hud header span { font-weight: 700; }
 .lesson-hud header strong { margin-left: auto; }
 .lesson-hud [role="progressbar"] { margin-top: 8px; }
 .lesson-hud [role="progressbar"] span {

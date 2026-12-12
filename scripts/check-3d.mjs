@@ -10,6 +10,8 @@ import { chromium } from 'playwright-core';
 export const boundary = 'I want to get better at saying no';
 export const refusal = 'No, I cannot take the shift tonight.';
 export const viewport = { width: 1280, height: 800 };
+const defaultGoal = "I'm trying to learn to say no";
+export const cafeDirections = 'Market complete — follow the arrows to the Café';
 const cleanEnv = { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir() };
 
 /** @param {import('playwright-core').Page} page */
@@ -20,18 +22,40 @@ export function walkThrough(page) {
   async function progress(lesson, stops) {
     const bar = page.locator('.lesson-hud [role=progressbar]');
     await bar.waitFor();
+    assert.equal(await bar.getAttribute('aria-valuemax'), '3');
     assert.equal(await bar.getAttribute('aria-valuenow'), String(lesson));
     assert.equal(await bar.locator('.filled').count(), lesson);
-    assert.equal(await read('.world-score'), stops + ' / 3 stops complete');
+    assert.deepEqual(await bar.locator('span').allTextContents(), ['Learn', 'Practise', 'Apply']);
+    assert.equal(await read('.lesson-hud header strong'), lesson + '/3');
+    assert.equal(await read('.world-score'), stops + ' / 2 stops complete');
+    assert.equal(await page.locator('.lesson-tip > details').count(), 0);
+    assert.doesNotMatch(await page.locator('.world-guide').textContent(), /\btemple\b/i);
+    const destination = await read('.world-destination');
+    if (stops === 2) {
+      assert.equal(destination, 'Journey Complete!');
+      assert.ok(await page.locator('.world-objective').isHidden());
+      assert.equal(await page.locator('.world-objective').textContent(), '');
+      assert.ok(await button('New goal').isVisible());
+    } else {
+      assert.notEqual(destination, 'Journey Complete!');
+    }
   }
 
   async function plan(goal = boundary) {
-    await page.getByRole('textbox', { name: 'Your learning goal' }).fill(goal);
+    const input = page.getByRole('textbox', { name: 'Your learning goal' });
+    if (goal === defaultGoal) assert.equal(await input.inputValue(), defaultGoal);
+    else await input.fill(goal);
     const response = page.waitForResponse('**/api/adventures');
     await button('Plan my route').click();
-    const adventure = await (await response).json();
+    const created = await response;
+    assert.equal(created.request().postDataJSON().goal, goal);
+    const adventure = await created.json();
     await page.locator('.world-view').waitFor();
     await progress(0, 0);
+    if (goal === boundary || goal === defaultGoal) {
+      assert.match(await read('.world-destination'), /Mali/);
+      assert.match(await read('.world-objective'), /decline the shift/i);
+    }
     return adventure;
   }
 
@@ -216,7 +240,7 @@ async function live(envFile) {
     }
 
     await page.goto('http://127.0.0.1:' + server.port);
-    const adventure = await plan();
+    const adventure = await plan(defaultGoal);
     assert.equal(adventure.mode, 'live');
     assert.equal(adventure.learning?.research, 'grounded');
     const step = adventure.learning.steps[0];
@@ -247,16 +271,19 @@ async function live(envFile) {
     const objective = await read('.world-objective');
     assert.ok(objective === result.next.objective && objective !== adventure.cards[1].objective);
     await leave();
-    assert.match(await read('.world-destination'), /gold arrows/i);
+    assert.equal(await read('.world-destination'), cafeDirections);
     walks.push(await move('d', 4950), await move('w', 'barista'));
     mark('walks (frames, ms, fps)', walks);
     await talk('Barista');
     assert.equal(await playback(), null);
     const greeting = await read('.talk-reply');
+    await progress(3, 1);
     assert.match(await read('.talk-practice'), /Your goal.*Decline/);
+    assert.equal(await read('.talk-practice'), 'Your goal · ' + await read('.world-objective'));
     assert.ok(!greeting.includes('[Sample]'), 'Café opening fell back to a sample');
     assert.ok(/clos(e|ing)/i.test(greeting), 'Café opening missed the closing request');
-    await speak('Barista');
+    const [cafe] = await Promise.all([page.waitForResponse('**/api/cafe'), speak('Barista')]);
+    assert.equal((await cafe.json()).practice.state, 'complete');
     assert.ok(/\b(no|cannot|can['’]t)\b/i.test(await read('.talk-player')), 'Check café transcription');
     const response = await read('.talk-reply');
     assert.ok(response && response !== greeting && !response.includes('[Sample]'));
@@ -265,17 +292,22 @@ async function live(envFile) {
     assert.ok(await page.locator('.talk-mic').isHidden());
     assert.ok(!/\b(?:can|could|would|will) you (?:help|stay|close|cover)/i.test(response),
       'Barista repeated the request after a refusal');
-    await progress(3, 1);
+    await progress(3, 2);
     await leave();
     await move('s', 450);
+    await progress(3, 2);
 
     await server.stop();
     server = await serve(envFile, server.port);
     const restore = page.waitForResponse('**/api/progress');
     await page.reload();
-    assert.ok((await restore).ok());
-    await progress(3, 1);
-    assert.ok(await read('.world-objective') === objective, 'Revised café changed on reload');
+    const restored = await restore;
+    assert.ok(restored.ok());
+    const saved = await restored.json();
+    assert.equal(saved.id, adventure.id);
+    assert.deepEqual(saved.completed, ['market']);
+    assert.equal(saved.cards[1].objective, objective, 'Revised café changed on reload');
+    await progress(3, 2);
     assert.equal(await page.locator('.lesson-tip blockquote').count(), 0);
     const total = performance.now() - start;
     mark('cold restore (total ms)', Math.round(total));

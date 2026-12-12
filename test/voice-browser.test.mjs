@@ -38,7 +38,13 @@ test('Chrome keeps drafts and protects Option and pointer turns with Mali and th
       'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1']);
     const recognition = Promise.withResolvers();
     const answer = Promise.withResolvers();
-    const game = createGame();
+    const saves = [];
+    const game = createGame({
+      saveProgress(record) {
+        saves.push(structuredClone(record));
+        return true;
+      },
+    });
     let clips = 0, turns = 0, cafeTurns = 0;
     const server = gameServer(null, {
       game: { ...game,
@@ -69,7 +75,8 @@ test('Chrome keeps drafts and protects Option and pointer turns with Mali and th
     await once(server, 'listening');
     const browser = await chromium.launch({ executablePath, args: ['--use-fake-device-for-media-stream'] });
     t.after(() => browser.close());
-    const page = await browser.newPage({ viewport });
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.name));
     await page.addInitScript(syntheticMic);
@@ -94,7 +101,7 @@ test('Chrome keeps drafts and protects Option and pointer turns with Mali and th
       assert.equal(await calls(), 1);
     }
 
-    await plan();
+    const adventure = await plan();
     await learn();
     await move('w', 'Mali');
     await talk('Mali');
@@ -158,14 +165,34 @@ test('Chrome keeps drafts and protects Option and pointer turns with Mali and th
     await status('Listening…');
     await leave();
     await keys.up('Alt');
+    await progress(3, 1);
     await talk('Barista');
+    await progress(3, 1);
     await input.focus();
     await hold();
     const response = page.waitForResponse('**/api/cafe');
     await keys.up('Alt');
-    assert.ok((await response).ok());
+    const result = await response;
+    assert.ok(result.ok());
+    assert.equal((await result.json()).practice.state, 'complete');
+    await page.locator('.talk-practice').filter({ hasText: /Practice complete.*Esc/ }).waitFor();
+    await progress(3, 2);
     assert.equal(cafeTurns, 1);
     assert.equal(clips, 4);
     assert.ok(await page.evaluate(() => window.micTest.tracks.every(track => track.readyState === 'ended')));
+
+    // A saved market can resume in either tab. Only this tab completed the café.
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].id, adventure.id);
+    assert.deepEqual(saves[0].completed, ['market']);
+    const restore = page.waitForResponse('**/api/progress');
+    await page.reload();
+    assert.deepEqual(await (await restore).json(), saves[0]);
+    await progress(3, 2);
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await walkThrough(other).progress(3, 1);
+    await other.close();
+    await progress(3, 2);
     assert.deepEqual(errors, []);
   });

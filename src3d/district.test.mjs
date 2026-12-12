@@ -75,18 +75,22 @@ test('optional models have distinct slots at ground, tabletop, counter and garla
   assert.ok(scene.getObjectByName('Riverside Café'))
 })
 
-test('a restored win lights the route once and a new adventure resets it', (t) => {
+test('the route lights only between winning the market and completing the café', (t) => {
   const { scene, setMarketComplete, update } = setup(t)
   function snapshot() {
     const lights = [],
       colors = [],
+      visible = [],
       signs = []
     scene.traverse((o) => {
       if (o.isPointLight) lights.push(o.intensity)
-      if (o.isInstancedMesh) colors.push(o.material.color.getHex())
+      if (o.isInstancedMesh) {
+        colors.push(o.material.color.getHex())
+        visible.push(o.material.visible)
+      }
       if (o.name) signs.push(o.name)
     })
-    return { lights, colors, signs }
+    return { lights, colors, visible, signs }
   }
   const initial = snapshot()
   setMarketComplete(true)
@@ -94,8 +98,21 @@ test('a restored win lights the route once and a new adventure resets it', (t) =
   assert.ok(win.signs.includes('Café • Open'))
   assert.ok(win.lights.some((n, i) => n > initial.lights[i]))
   assert.notDeepEqual(win.colors, initial.colors)
+  const arrows = win.colors.findIndex((color, i) => color !== initial.colors[i])
+  assert.equal(initial.visible[arrows], false)
+  assert.equal(win.visible[arrows], true)
   setMarketComplete(true)
   update(1 / 60)
+  assert.deepEqual(snapshot(), win)
+  setMarketComplete(true, true)
+  const finished = { ...initial, signs: win.signs }
+  assert.deepEqual(snapshot(), finished)
+  setMarketComplete(false)
+  assert.deepEqual(snapshot(), initial)
+  // A completed session can restore directly without showing the route.
+  setMarketComplete(true, true)
+  assert.deepEqual(snapshot(), finished)
+  setMarketComplete(true)
   assert.deepEqual(snapshot(), win)
   setMarketComplete(false)
   assert.deepEqual(snapshot(), initial)

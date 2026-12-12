@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createGame } from '../lib/game.mjs';
-import { boundary, refusal, viewport, walkThrough } from '../scripts/check-3d.mjs';
+import { boundary, cafeDirections, refusal, viewport, walkThrough } from '../scripts/check-3d.mjs';
 import { gameServer } from '../server.mjs';
 
 // Run after npm run build:3d. No provider keys, microphone or live services required.
@@ -122,18 +122,29 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await progress(3, 1);
   assert.match(await read('.lesson-tip'), /Not saved/);
   assert.match(await read('.world-objective'), /check what they understood/i);
+  assert.equal(await read('.world-destination'), cafeDirections);
   await leave();
+  assert.equal(await read('.world-destination'), cafeDirections);
   await move('d', 4950);
   await move('w', 'barista');
   await talk('Barista');
+  await progress(3, 1);
   assert.match(await read('.talk-practice'), /Your goal.*Decline/);
+  assert.equal(await read('.talk-practice'), 'Your goal · ' + await read('.world-objective'));
   assert.match(await read('.talk-reply'), /\[Sample\].*close/i);
-  await submit('No, I cannot stay.');
+  const [cafe] = await Promise.all([page.waitForResponse('**/api/cafe'), submit('No, I cannot stay.')]);
+  assert.equal((await cafe.json()).practice.state, 'complete');
   assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
   assert.ok(await page.locator('.talk-input').isHidden());
   assert.ok(await page.locator('.talk-mic').isHidden());
   assert.match(await read('.talk-reply'), /ask someone else/i);
-  await progress(3, 1);
+  await progress(3, 2);
+  await leave();
+  await progress(3, 2);
+  await talk('Barista');
+  assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
+  assert.ok(await page.locator('.talk-input').isHidden());
+  await progress(3, 2);
   await leave();
   await move('s', 900);
   assert.equal(await page.locator('.world-prompt').textContent(), '');
@@ -148,6 +159,21 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await submit(refusal);
   await progress(3, 1);
   assert.match(await read('.world-objective'), /favour in return/i);
+  await leave();
+  await move('d', 4950);
+  await move('w', 'barista');
+  await talk('Barista');
+  for (const state of ['active', 'active', 'review']) {
+    const [turn] = await Promise.all([page.waitForResponse('**/api/cafe'), submit('Maybe.')]);
+    assert.equal((await turn.json()).practice.state, state);
+    await progress(3, 1);
+  }
+  assert.ok(await page.locator('.talk-input').isHidden());
+  await leave();
+  await progress(3, 1);
+  await talk('Barista');
+  assert.ok(await page.locator('.talk-input').isHidden());
+  await progress(3, 1);
 });
 
 test('planning timeout retries the goal and no WebGL continues in 2D', options, async t => {

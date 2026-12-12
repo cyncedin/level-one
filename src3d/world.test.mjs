@@ -39,7 +39,7 @@ test('the production entry ships all three styles and cleans up if WebGL2 fails 
 
 // npm run build:3d && WORLD_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node --test src3d/world.test.mjs
 // Uses the real entry, renderer, HTTP game and voice player. No keys, recordings or remote providers.
-test('Chrome walks from a sample lesson through an audible win to unscored café practice and a refresh',
+test('Chrome completes both stops and restores the café win only for this adventure in this tab',
   { skip: !process.env.WORLD_CHROME, timeout: 120_000 }, async t => {
     const { chromium } = await import('playwright-core');
     const tone = execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i',
@@ -84,10 +84,18 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     const read = selector => page.locator(selector).innerText();
     const press = key => page.keyboard.press(key);
     const bar = page.getByRole('progressbar');
-    async function check(stage) {
+    async function check(stage, stops = stage === 3 ? 1 : 0) {
       assert.equal(await bar.getAttribute('aria-valuenow'), String(stage));
       assert.equal(await bar.locator('.filled').count(), stage);
-      assert.equal(await read('.world-score'), (stage === 3 ? 1 : 0) + ' / 3 stops complete');
+      assert.equal(await read('.world-score'), stops + ' / 2 stops complete');
+      assert.equal(await read('.lesson-hud header strong'), stage + '/3');
+      assert.doesNotMatch(await page.locator('.world-guide').textContent(), /temple/i);
+      if (stops === 2) {
+        assert.equal(await read('.world-destination'), 'Journey Complete!');
+        assert.ok(await page.locator('.world-objective').isHidden());
+        assert.ok(await page.locator('.world-complete .world-reset').isVisible());
+        assert.ok(!(await page.locator('.world-guide').textContent()).includes(saves[0].cards[1].objective));
+      }
     }
     async function approach(who) {
       await page.keyboard.down('w');
@@ -120,6 +128,7 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     const canvas = await page.locator('.world-view').elementHandle();
     assert.deepEqual(await canvas.boundingBox(), { x: 0, y: 0, ...page.viewportSize() });
     assert.match(await read('.lesson-tip'), /Sample.*drive you/s);
+    assert.match(await read('.world-objective'), /Decline the shift/);
     await check(0);
     await press('e');
     assert.equal(await page.locator('.talk-panel').count(), 0);
@@ -158,7 +167,7 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     await press('Escape');
     await press('e');
     assert.equal(await page.locator('.talk-panel').count(), 0);
-    assert.match(await read('.world-destination'), /gold arrows.*café/);
+    assert.equal(await read('.world-destination'), 'Market complete — follow the arrows to the Café');
 
     // Cross the 8 m lane at 1.6 m/s, accounting for the engine's 50 ms frame cap.
     await page.keyboard.down('d');
@@ -176,6 +185,8 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     await unobstructed();
     assert.match(await read('.talk-reply'), /close the café/);
     assert.match(await read('.talk-practice'), /Your goal.*Decline/);
+    assert.equal(await read('.talk-practice'), 'Your goal · ' + await read('.world-objective'));
+    await check(3, 1);
     assert.equal(await page.locator('.talk-hint').count(), 0);
     await reply('No, I cannot stay.');
     await page.getByText(/ask someone else to close/).waitFor();
@@ -184,25 +195,35 @@ test('Chrome walks from a sample lesson through an audible win to unscored café
     assert.ok(await page.locator('.talk-mic').isHidden());
     await page.getByText('Speaking', { exact: true }).waitFor();
     assert.equal(speakers.at(-1).speaker, 'barista');
+    await check(3, 2);
+    await unobstructed();
     await button('Leave · Esc').click();
     assert.ok(await page.evaluate(() => window.lastAudio.paused));
-    assert.match(await read('.world-destination'), /Café practice complete/);
+    await check(3, 2);
     await press('e');
     assert.match(await read('.talk-reply'), /ask someone else/);
     assert.equal(calls.filter(path => path === '/api/cafe').length, 2);
     assert.equal(saves.length, 1);
-    await check(3);
+    assert.deepEqual(saves[0].completed, ['market']);
+    await check(3, 2);
     assert.ok(await canvas.evaluate(node => node.isConnected && document.querySelectorAll('canvas').length === 1 &&
       node.getContext('webgl2').getError() === 0));
 
+    const restore = page.waitForResponse('**/api/progress');
     await page.reload();
     await page.locator('.world-view').waitFor();
-    await check(3);
-    assert.equal(await read('.world-objective'), saves[0].cards[1].objective);
+    assert.deepEqual(await (await restore).json(), saves[0]);
+    await check(3, 2);
     assert.equal(await page.locator('blockquote').count(), 0);
     assert.equal(calls.at(-1), '/api/progress');
+    await page.evaluate(() => sessionStorage.setItem('level-one.cafe-complete', crypto.randomUUID()));
+    await page.reload();
+    await page.locator('.world-view').waitFor();
+    await check(3, 1);
+    assert.equal(await read('.world-objective'), saves[0].cards[1].objective);
     await button('New goal').click();
     assert.equal(await page.locator('.world, .lesson-hud, .talk-panel, link[href="/build/world.css"]').count(), 0);
     assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('level-one.cafe-complete')), null);
     assert.deepEqual(errors, []);
   });

@@ -231,14 +231,18 @@ export function buildDistrict(scene) {
     g.shadow(x, z, 7, 5)
   g.finish()
 
-  let complete = false
-  function setMarketComplete(value) {
-    if (complete === value) return
-    complete = value
-    guide.intensity = value ? 8 : 0
-    g.route.color.setHex(value ? 0xffd16a : 0x524456)
+  let marketComplete = false
+  function setMarketComplete(value, cafeComplete = false) {
+    // The café stays open for revisits, but only an unfinished stop needs directions.
+    const guiding = value && !cafeComplete
+    guide.intensity = guiding ? 8 : 0
+    g.route.visible = guiding
+    g.route.color.setHex(guiding ? 0xffd16a : 0x524456)
+    if (marketComplete === value) return
+    marketComplete = value
     paintCafe(value ? 'Café • Open' : 'Riverside Café', value ? '#9b391c' : '#103c4c')
   }
+  setMarketComplete(false)
 
   let disposed = false
   function dispose() {
