@@ -175,7 +175,8 @@ for (const action of ['Escape', 'New goal', 'Classic']) {
   });
 }
 
-test('holding Space interrupts speech, submits one transcript and leaves no audio after reset', async t => {
+test('holding Option interrupts speech, submits one transcript and leaves no audio after reset', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { adventure, steps: [last] } = boundaryConversation({ retry: false });
   const track = { stop: t.mock.fn() };
   const devices = {
@@ -212,13 +213,16 @@ test('holding Space interrupts speech, submits one transcript and leaves no audi
   await page.enter('Boundaries');
   await page.click('Meet Mali');
   assert.equal(speech[0].aborted, false);
-  const space = type => page.win.dispatchEvent(Object.assign(new Event(type), { code: 'Space' }));
-  space('keydown');
+  assert.equal(page.find('.adv-mic')['aria-keyshortcuts'], 'Alt');
+  const option = type => page.win.dispatchEvent(Object.assign(new Event(type), { key: 'Alt', code: 'AltLeft' }));
+  option('keydown');
+  t.mock.timers.tick(250);
   await settle();
   assert.ok(speech[0].aborted);
   assert.match(page.root.textContent, /Listening/);
-  space('keyup');
-  space('keyup');
+  option('keyup');
+  assert.match(page.root.textContent, /Transcribing/);
+  option('keyup');
   await settle();
   assert.equal(track.stop.mock.callCount(), 1);
   assert.deepEqual(clips.map(clip => clip.type), ['audio/webm']);

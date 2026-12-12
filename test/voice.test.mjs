@@ -6,6 +6,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const response = () => new Response('synthetic audio');
 
 function setup(t, overrides = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const win = new EventTarget();
   const button = new EventTarget();
   const track = { stop: t.mock.fn() };
@@ -57,11 +58,16 @@ function setup(t, overrides = {}) {
   t.after(cleanup);
   function fire(type, props = {}) {
     const event = new Event(type, { cancelable: true });
-    Object.assign(event, { pointerId: 3, button: 0, code: 'Space' }, props);
+    Object.assign(event, { pointerId: 3, button: 0, code: 'AltLeft' }, props);
     (type.startsWith('pointer') || type === 'lostpointercapture' ? button : win).dispatchEvent(event);
     return event;
   }
-  return { voice, fire, win, cleanup, track, stream, getUserMedia, transcribe, speech,
+  function hold(props) {
+    const down = fire('keydown', props);
+    t.mock.timers.tick(250);
+    return down;
+  }
+  return { voice, fire, hold, button, win, cleanup, track, stream, getUserMedia, transcribe, speech,
     recordings, players, revoke, texts, states, state: () => states.at(-1)[0] };
 }
 
@@ -82,21 +88,23 @@ test('one WebM turn per hold, including duplicate release and lost capture', asy
   assert.ok(signal instanceof AbortSignal);
   assert.equal(v.track.stop.mock.callCount(), 1);
   assert.deepEqual(v.texts, ['Test']);
-  assert.deepEqual(v.states.flat(), ['idle', 'listening', 'transcribing', 'idle']);
+  assert.deepEqual(v.states.flat(), ['idle', 'opening', 'listening', 'transcribing', 'idle']);
 });
 
-test('Space preserves text editing and ignores repeat', async t => {
+test('Space remains native and holding Option in an editor records only once', async t => {
   const v = setup(t);
-  for (const props of [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { isContentEditable: true }]) {
+  for (const props of [{}, { tagName: 'BUTTON' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { isContentEditable: true }]) {
     Object.assign(v.win, props);
-    assert.equal(v.fire('keydown').defaultPrevented, false);
+    assert.equal(v.hold({ code: 'Space', key: ' ' }).defaultPrevented, false);
     for (const key of Object.keys(props)) delete v.win[key];
   }
-  v.fire('keydown', { repeat: true });
+  v.win.tagName = 'INPUT';
+  v.hold({ repeat: true });
   assert.equal(v.getUserMedia.mock.callCount(), 0);
-  assert.ok(v.fire('keydown').defaultPrevented);
+  assert.ok(v.hold({ key: 'Alt', altKey: true }).defaultPrevented);
   v.fire('keydown', { repeat: true });
   await tick();
+  assert.equal(v.state(), 'listening');
   v.fire('keyup');
   v.fire('keyup');
   await tick();
@@ -104,11 +112,63 @@ test('Space preserves text editing and ignores repeat', async t => {
   assert.deepEqual(v.texts, ['Test']);
 });
 
+test('a tap gives hold guidance and Option shortcuts do not submit or consume typing', async t => {
+  const v = setup(t);
+  v.fire('keydown');
+  v.fire('keyup');
+  assert.equal(v.state(), 'short');
+  for (const props of [{ ctrlKey: true }, { shiftKey: true }, { metaKey: true },
+    { isComposing: true }, { key: 'AltGraph', code: 'AltRight' }]) {
+    assert.equal(v.hold(props).defaultPrevented, false);
+  }
+  v.fire('keydown');
+  assert.equal(v.hold({ code: 'ArrowLeft', altKey: true }).defaultPrevented, false);
+  v.fire('keyup');
+  assert.equal(v.getUserMedia.mock.callCount(), 0);
+
+  v.hold({ code: 'AltRight' });
+  await tick();
+  assert.equal(v.state(), 'listening');
+  assert.equal(v.fire('keydown', { code: 'KeyE', altKey: true }).defaultPrevented, false);
+  v.fire('keyup', { code: 'AltRight' });
+  await tick();
+  assert.equal(v.track.stop.mock.callCount(), 1);
+  assert.equal(v.transcribe.mock.callCount(), 0);
+});
+
+test('a locked mic or blur during the hold delay cannot arm a later recording', async t => {
+  const v = setup(t);
+  v.button.disabled = true;
+  v.fire('keydown');
+  v.button.disabled = false;
+  t.mock.timers.tick(250);
+  v.fire('keyup');
+  v.fire('keydown');
+  v.fire('blur');
+  t.mock.timers.tick(250);
+  await tick();
+  assert.equal(v.getUserMedia.mock.callCount(), 0);
+});
+
 test('release before permission disposes the late stream', async t => {
   const pending = Promise.withResolvers();
   const v = setup(t, { permission: () => pending.promise });
-  v.fire('keydown');
+  v.hold();
+  assert.equal(v.state(), 'opening');
   v.fire('keyup');
+  pending.resolve(v.stream);
+  await tick();
+  assert.equal(v.recordings.length, 0);
+  assert.equal(v.track.stop.mock.callCount(), 1);
+  assert.equal(v.state(), 'short');
+  assert.deepEqual(v.texts, []);
+});
+
+test('a permission prompt losing focus cannot start a late capture', async t => {
+  const pending = Promise.withResolvers();
+  const v = setup(t, { permission: () => pending.promise });
+  v.hold();
+  v.fire('blur');
   pending.resolve(v.stream);
   await tick();
   assert.equal(v.recordings.length, 0);
@@ -123,7 +183,7 @@ for (const reason of ['blur', 'pointercancel', 'pagehide', 'cleanup']) {
     await tick();
     if (reason === 'cleanup') {
       v.cleanup();
-      v.fire('keydown');
+      v.hold();
     } else v.fire(reason);
     await tick();
     assert.equal(v.track.stop.mock.callCount(), 1);
@@ -136,7 +196,7 @@ for (const reason of ['blur', 'pointercancel', 'pagehide', 'cleanup']) {
 test('navigation aborts transcription and ignores its late text', async t => {
   const pending = Promise.withResolvers();
   const v = setup(t, { transcribe: () => pending.promise });
-  v.fire('keydown');
+  v.hold();
   await tick();
   v.fire('keyup');
   await tick();
@@ -148,10 +208,41 @@ test('navigation aborts transcription and ignores its late text', async t => {
   assert.equal(v.state(), 'idle');
 });
 
+test('new holds cannot replace a transcription and a stalled request can be retried safely', async t => {
+  const pending = Promise.withResolvers();
+  const v = setup(t, { transcribe: () => pending.promise });
+  v.hold();
+  await tick();
+  v.fire('keyup');
+  await tick();
+  const signal = v.transcribe.mock.calls[0].arguments[1];
+  v.hold();
+  v.fire('keyup');
+  v.fire('pointerdown');
+  v.fire('pointerup');
+  await tick();
+  assert.equal(v.state(), 'transcribing');
+  assert.equal(v.getUserMedia.mock.callCount(), 1);
+  assert.equal(signal.aborted, false);
+  t.mock.timers.tick(15_000);
+  assert.ok(signal.aborted);
+  assert.equal(v.state(), 'retry');
+  v.hold();
+  await tick();
+  pending.resolve({ text: 'late' });
+  await tick();
+  assert.equal(v.state(), 'listening');
+  assert.deepEqual(v.texts, []);
+  v.fire('keydown', { key: 'Escape', code: 'Escape' });
+  v.fire('keyup');
+  await tick();
+  assert.equal(v.track.stop.mock.callCount(), 2);
+  assert.equal(v.transcribe.mock.callCount(), 1);
+});
+
 test('the 12 second limit releases exactly once', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
   const v = setup(t);
-  v.fire('keydown');
+  v.hold();
   await tick();
   t.mock.timers.tick(11999);
   assert.equal(v.state(), 'listening');
@@ -162,20 +253,20 @@ test('the 12 second limit releases exactly once', async t => {
   assert.deepEqual(v.texts, ['Test']);
 });
 
-for (const [name, options] of Object.entries({
-  unsupported: { unsupported: true },
-  denied: { permission: async () => { throw new Error('Denied'); } },
-  empty: { chunk: '' },
-  oversized: { chunk: new Uint8Array(2_000_001) },
-  silence: { transcribe: async () => ({ text: '  ' }) },
-})) {
+for (const [name, options, state] of [
+  ['unsupported', { unsupported: true }, 'micError'],
+  ['denied', { permission: async () => { throw new DOMException('Denied', 'NotAllowedError'); } }, 'denied'],
+  ['empty', { chunk: '' }, 'retry'],
+  ['oversized', { chunk: new Uint8Array(2_000_001) }, 'retry'],
+  ['silence', { transcribe: async () => ({ text: '  ' }) }, 'retry'],
+]) {
   test(name + ' leaves typing available without submitting text', async t => {
     const v = setup(t, options);
-    v.fire('keydown');
+    v.hold();
     await tick();
     v.fire('keyup');
     await tick();
-    assert.equal(v.state(), 'unavailable');
+    assert.equal(v.state(), state);
     assert.deepEqual(v.texts, []);
     assert.equal(v.transcribe.mock.callCount(), name === 'silence' ? 1 : 0);
     assert.equal(v.track.stop.mock.callCount(), v.recordings.length);
@@ -285,7 +376,7 @@ test('interrupting a stream cancels the reader and a late failure leaves the nex
   const start = v.voice.play('id', 'line');
   v.stream().enqueue(Uint8Array.of(1));
   await tick();
-  v.fire('keydown');
+  v.hold();
   await start;
   await tick();
   assert.equal(v.cancel.mock.callCount(), 1);
