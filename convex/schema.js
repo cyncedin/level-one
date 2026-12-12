@@ -13,5 +13,5 @@ export const fields = {
 };
 
 export default defineSchema({
-  progress: defineTable(fields).index('by_id', ['id']),
+  progress: defineTable(fields).index('by_adventure_id', ['id']),
 });

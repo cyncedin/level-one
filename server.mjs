@@ -3,8 +3,7 @@ import { constants } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
-import Exa from 'exa-js';
-import { createGame } from './lib/game.mjs';
+import { createServices } from './lib/services.mjs';
 import {
   requests, validateAdventure, validateHint, validateProgress, validateTranscript, validateTurn,
 } from './shared/contract.mjs';
@@ -272,10 +271,13 @@ export function gameServer(exa, { game, transcribe, speak } = {}) {
   });
 }
 
+export function demoServer(clients) {
+  const { exa, ...services } = createServices(clients);
+  return gameServer(exa, services);
+}
+
 // Node 22.16 does not yet expose import.meta.main.
 if (import.meta.main ?? (process.argv[1] === import.meta.filename)) {
-  const exa = process.env.EXA_API_KEY ? new Exa(process.env.EXA_API_KEY, { timeout: 20000 }) : null;
-  const game = createGame({ exa });
   const port = Number(process.env.PORT || 3219);
-  gameServer(exa, { game }).listen(port, '127.0.0.1', () => console.log('Level One on http://127.0.0.1:' + port));
+  demoServer().listen(port, '127.0.0.1', () => console.log('Level One on http://127.0.0.1:' + port));
 }
