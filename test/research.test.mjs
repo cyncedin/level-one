@@ -44,6 +44,17 @@ test('only distinct HTTPS sources with relevant short excerpts survive', async (
   });
 });
 
+test('the refusal coach prefers evidence about both directness and respect from the same source', async () => {
+  const specific = 'Assertive people can be direct and respectful at once.';
+  const exa = { search: () => ({ results: [
+    { ...result, highlights: ['Assertiveness is a useful skill. ' + specific] },
+    { ...result, url: url + '/second', highlights: [fact] },
+  ] }) };
+  const evidence = await research({ topic, exa });
+  assert.deepEqual(evidence.notes, [specific, fact]);
+  assert.deepEqual(evidence.sources.map(item => item.url), [url, url + '/second']);
+});
+
 test('truncated excerpts yield to a complete sentence without shifting source links', async () => {
   const exa = { search: () => ({ results: [
     { ...result, url: url + '/fragment', highlights: ['Assertiveness is ...'] },

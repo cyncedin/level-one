@@ -198,7 +198,8 @@ async function serve(envFile, port = 0) {
 }
 
 async function live(envFile) {
-  const clips = ['Maybe.', refusal, 'No, I cannot help close the cafe tonight. Please ask someone else.']
+  const clips = ['Maybe.', refusal, 'Oh, I wish I could, but unfortunately I can’t.',
+    'No, I cannot help close the cafe tonight. Please ask someone else.']
     .map(synthesize);
   const browser = await chromium.launch({ executablePath: process.env.DEMO_CHROME, env: cleanEnv });
   let server;
@@ -315,6 +316,15 @@ async function live(envFile) {
     assert.equal(await read('.talk-practice'), 'Your goal · ' + await read('.world-objective'));
     assert.ok(!greeting.includes('[Sample]'), 'Café opening fell back to a sample');
     assert.ok(/clos(e|ing)/i.test(greeting), 'Café opening missed the closing request');
+    const [uncertain] = await Promise.all([page.waitForResponse('**/api/cafe'), speak('Barista hedge')]);
+    assert.equal(uncertain.status(), 200);
+    const challenge = await uncertain.json();
+    assert.equal(challenge.practice.state, 'active');
+    assert.match(challenge.practice.feedback, /wish|unfortunately/i);
+    assert.match(challenge.reply.text, /^[^?]+\?$/);
+    assert.doesNotMatch(challenge.reply.text, /\[Sample\]/);
+    await checkCoach(adventure, challenge.practice.feedback, false);
+    await progress(3, 1);
     const [cafe] = await Promise.all([page.waitForResponse('**/api/cafe'), speak('Barista')]);
     const { practice } = await cafe.json();
     assert.equal(practice.state, 'complete');

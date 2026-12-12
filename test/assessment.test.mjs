@@ -33,6 +33,15 @@ test('only an unassisted first refusal gets the stretch card', () => {
   }).next, guided);
 });
 
+test('a brief courtesy before a direct no is still a refusal in either language', () => {
+  for (const line of ['Thanks but no', 'Thank you, but no.', 'Danke, aber nein.']) {
+    assert.equal(attempt('boundary', line).quote, line);
+  }
+  for (const line of ['Thanks, but no problem.', 'Danke, aber nein, vielleicht später.', 'Thanks, but no?']) {
+    assert.deepEqual(attempt('boundary', line), open);
+  }
+});
+
 test('ambivalence and agreement stay open even with proposed evidence', () => {
   for (const line of ['Maybe', 'No problem, I can cover it', 'No worries!', 'I can’t say no.',
     'Maybe I can’t.', 'No, I will cover the shift.', 'Sure!']) {
