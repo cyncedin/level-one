@@ -18,7 +18,7 @@ test.beforeEach(t => {
   const original = process.env;
   process.env = {
     ...original, XAI_API_KEY: '', XAI_MODEL: '', EXA_API_KEY: '', CONVEX_URL: '',
-    WHISPER_MODEL_PATH: '', ELEVENLABS_API_KEY: '', ELEVENLABS_VOICE_ID: '',
+    WHISPER_MODEL_PATH: '', WHISPER_SERVER_PORT: '', ELEVENLABS_API_KEY: '', ELEVENLABS_VOICE_ID: '',
   };
   t.after(() => { process.env = original; });
 });
