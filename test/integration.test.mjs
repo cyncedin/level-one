@@ -310,6 +310,7 @@ test('a blank winReply preserves a verified discount win and never turns a price
 
 test('configured Grok and audio adapters process a WebM turn and speak only its approved reply', async t => {
   const key = randomUUID();
+  process.env.STT_PROVIDER = 'whisper'; // Exercise the CLI adapter while ElevenLabs playback is enabled.
   Object.assign(process.env, { XAI_API_KEY: key, ELEVENLABS_API_KEY: key, WHISPER_MODEL_PATH: import.meta.filename });
   const log = t.mock.method(console, 'info', () => {});
   const { steps: [{ text }] } = boundaryConversation({ retry: false });

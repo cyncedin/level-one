@@ -129,6 +129,110 @@ test('a Whisper port cannot redirect recordings, expose errors or outlive cancel
 });
 
 const speech = { ELEVENLABS_API_KEY: randomUUID(), ELEVENLABS_VOICE_ID: 'mock' };
+
+test('Scribe gets bounded PCM without a language hint and returns only text, even without Whisper', async t => {
+  const log = t.mock.method(console, 'info', () => {});
+  const mock = processes();
+  const request = t.mock.fn(() => Response.json({ text: '  Beispiel  ', language_code: 'deu', private: true }));
+  assert.deepEqual(await transcribe({ bytes }, { ...mock, env: speech, request }), { text: 'Beispiel' });
+  assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg']);
+  assert.equal(mock.calls[0].options.maxBuffer, 384044);
+  assert.equal(mock.calls[0].options.env.ELEVENLABS_API_KEY, undefined);
+  assert.equal(request.mock.callCount(), 1);
+  const [url, init] = request.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.elevenlabs.io/v1/speech-to-text');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.cache, 'no-store');
+  assert.equal(init.headers['xi-api-key'], speech.ELEVENLABS_API_KEY);
+  assert.ok(init.signal instanceof AbortSignal);
+  assert.equal(init.body.get('model_id'), 'scribe_v2');
+  assert.equal(init.body.get('file_format'), 'pcm_s16le_16');
+  assert.equal(init.body.get('file').size, 2);
+  assert.equal(init.body.has('language_code'), false);
+  assert.equal(init.body.get('tag_audio_events'), 'false');
+  assert.equal(init.body.get('timestamps_granularity'), 'none');
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(log.mock.calls[0].arguments, ['transcript_ms', assertNumber(log)]);
+});
+
+test('missing key, local-only mode and decoder rejection never upload to Scribe', async t => {
+  const request = t.mock.fn();
+  for (const config of [{ ELEVENLABS_API_KEY: ' ' }, { ...speech, STT_PROVIDER: ' whisper ' }]) {
+    const mock = processes();
+    await transcribe({ bytes }, { ...mock, env: { ...env, ...config }, request });
+    assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg', 'whisper-cli']);
+  }
+  for (const [fail, status] of [[1, 400], ['ERR_CHILD_PROCESS_STDIO_MAXBUFFER', 413]]) {
+    await assert.rejects(transcribe({ bytes }, { ...processes({ fail }), env: speech, request }), { status });
+  }
+  await assert.rejects(transcribe({ bytes: Buffer.alloc(2097153) }, { env: speech, request }), { status: 413 });
+  assert.equal(request.mock.callCount(), 0);
+});
+
+test('Scribe failures reuse the decoded clip once on warm Whisper without forwarding credentials', async t => {
+  const log = t.mock.method(console, 'info', () => {});
+  const failures = [
+    ...[401, 403, 429, 503].map(status => () => new Response('private', { status })),
+    () => { throw new Error('private'); },
+    () => new Response('{', { headers: { 'Content-Type': 'application/json' } }),
+    () => new Response('{"text":"wrong MIME"}'),
+    ...[null, 42, ' ', '[BLANK_AUDIO]', 'x'.repeat(16385)].map(text => () => Response.json({ text })),
+  ];
+  for (const fail of failures) {
+    const mock = processes();
+    const request = t.mock.fn(() => Response.json({ text: 'local' }));
+    request.mock.mockImplementationOnce(fail);
+    const options = { ...mock, env: { ...speech, WHISPER_SERVER_PORT: '3338' }, request };
+    assert.deepEqual(await transcribe({ bytes }, options), { text: 'local' });
+    assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg']);
+    assert.equal(request.mock.callCount(), 2);
+    const [url, init] = request.mock.calls[1].arguments;
+    assert.equal(url, 'http://127.0.0.1:3338/inference');
+    assert.equal(new Headers(init.headers).has('xi-api-key'), false);
+    assert.equal(init.body.get('file').size, 46);
+    assert.equal(init.signal.aborted, false);
+  }
+  assert.equal(log.mock.callCount(), failures.length);
+  assert.ok(log.mock.calls.every(({ arguments: args }) =>
+    args.length === 2 && args[0] === 'transcript_ms' && Number.isFinite(args[1])));
+});
+
+test('the Scribe deadline falls back to the CLI, but caller cancellation stops the turn', async t => {
+  const timer = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => timer.signal);
+  const controller = new AbortController();
+  const input = { bytes, signal: controller.signal };
+  const mock = processes();
+  const request = t.mock.fn((_url, { signal }) => {
+    timer.abort(new DOMException('timeout', 'TimeoutError'));
+    signal.throwIfAborted();
+  });
+  const options = { ...mock, env: { ...env, ...speech }, request };
+  assert.deepEqual(await transcribe(input, options), { text: 'example' });
+  assert.equal(timeout.mock.calls[0].arguments[0], 1000);
+  assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg', 'whisper-cli']);
+  assert.equal(controller.signal.aborted, false);
+  timeout.mock.restore();
+
+  request.mock.mockImplementationOnce((_url, { signal }) => {
+    controller.abort();
+    signal.throwIfAborted();
+  });
+  await assert.rejects(transcribe(input, options), { name: 'AbortError' });
+  assert.equal(request.mock.calls[1].arguments[1].signal.aborted, true);
+  assert.deepEqual(mock.calls.map(call => call.command), ['ffmpeg', 'whisper-cli', 'ffmpeg']);
+});
+
+test('failed Scribe with no safe local fallback exposes only the generic error', async t => {
+  const request = t.mock.fn(() => new Response('private', { status: 403 }));
+  for (const port of ['', '3338@remote.example']) {
+    const options = { ...processes(), env: { ...speech, WHISPER_SERVER_PORT: port }, request };
+    await assert.rejects(transcribe({ bytes }, options), unavailable);
+  }
+  assert.equal(request.mock.callCount(), 2);
+});
+
 const headers = { 'Content-Type': 'audio/mpeg', 'X-Private': 'private' };
 const line = { text: 'Example' };
 
