@@ -5,7 +5,30 @@ const examples = [
   'Calculate a 25% discount',
 ]
 
-export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onReset }) {
+function safeSource({ url }) {
+  if (!/^https:\/\/[^/\\\s]/i.test(url) || /[\s\\\u0000-\u001f]/u.test(url) || !URL.canParse(url)) return false
+  const href = new URL(url)
+  return !href.username && !href.password
+}
+
+function checkedAdventure(adventure) {
+  const sources = adventure.sources.filter(safeSource)
+  if (sources.length === adventure.sources.length) return adventure
+  // Filtering an indexed lesson could silently attribute a step to the wrong source.
+  if (adventure.learning) throw new Error('Invalid lesson source')
+  return { ...adventure, sources }
+}
+
+function researched({ mode, learning, sources }) {
+  return mode === 'live' && sources.length > 0 && (!learning || learning.research === 'grounded')
+}
+
+function lessonLabel(adventure) {
+  if (adventure.mode === 'sample') return 'Sample adventure'
+  return researched(adventure) ? 'Live · Researched lesson' : 'Live · Unverified lesson'
+}
+
+export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onReset, loadWorld }) {
   const doc = root.ownerDocument
   function element(tag, className, ...children) {
     const node = doc.createElement(tag)
@@ -38,12 +61,9 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   }
   function sources(items) {
     const links = div('adv-row')
-    for (const { title, url } of items) {
-      if (!URL.canParse(url)) continue
-      const href = new URL(url)
-      if (href.protocol !== 'https:' || href.username || href.password) continue
+    for (const { title, url } of items.filter(safeSource)) {
       const link = element('a', '', title + ' ↗')
-      link.href = href.href
+      link.href = new URL(url).href
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
       links.append(link)
@@ -66,14 +86,25 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   let generation = 0
   let busy = false
   let muted = false
-  let unbind, removeCup
+  let use3D = !!loadWorld
+  let unbind, removeCup, world, removeWorld, timer, requestedGoal
   function clear() {
     generation++
     busy = false
+    clearTimeout(timer)
+    if (world) {
+      world.abort()
+      world = undefined
+      try { removeWorld?.() } catch { /* A failed renderer must still release the page. */ }
+      removeWorld = undefined
+      api.cancel?.()
+      root.replaceChildren(view)
+    }
     unbind?.()
     removeCup?.()
     unbind = removeCup = undefined
     voice?.stop?.()
+    content.setAttribute('aria-busy', 'false')
     content.replaceChildren()
     status.replaceChildren()
     error.replaceChildren()
@@ -92,10 +123,12 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     view.remove()
   }
   function escape(event) {
-    if (event.key === 'Escape') reset()
+    // In the world, Escape leaves the conversation at the player's current spot.
+    if (!removeWorld && event.key === 'Escape' && !event.defaultPrevented) reset()
   }
   function reset() {
     clear()
+    requestedGoal = undefined
     onReset?.()
     goal()
   }
@@ -108,24 +141,34 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   }
 
   // A retry retains the original request ID, even if the first response was lost.
-  async function run(message, request, success, lock = locked => {}) {
+  async function run(message, request, success, lock = locked => {}, timeout = 0) {
     if (busy) return
     const current = generation
     busy = true
+    content.setAttribute('aria-busy', 'true')
     lock(true)
     error.replaceChildren()
     status.textContent = message
-    let response
+    let response, timedOut = false
     try {
-      response = await request()
+      const pending = request()
+      response = timeout ? await Promise.race([pending, new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true
+          reject()
+          api.cancel?.()
+        }, timeout)
+      })]) : await pending
     } catch {
       if (current !== generation) return
-      error.replaceChildren('Could not finish this request. ', button('Retry', () =>
-        run(message, request, success, lock)))
+      error.replaceChildren(timedOut ? 'The request timed out. ' : 'Could not finish this request. ',
+        button('Retry', () => run(message, request, success, lock, timeout)))
       return
     } finally {
       if (current === generation) {
+        clearTimeout(timer)
         busy = false
+        content.setAttribute('aria-busy', 'false')
         lock(false)
         status.replaceChildren()
       }
@@ -133,25 +176,90 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     if (current === generation) success(response)
   }
 
-  function goal() {
-    const { form, input, submit } = entry('Your learning goal', 'Plan my route', text => {
+  function goal(retry = '') {
+    const walk = button('3D walk', () => selectMode(true))
+    const map = button('2D map', () => selectMode(false))
+    function selectMode(enabled) {
+      use3D = enabled
+      walk.setAttribute('aria-pressed', String(enabled))
+      map.setAttribute('aria-pressed', String(!enabled))
+    }
+    if (loadWorld) {
+      selectMode(use3D)
+      nav.prepend(div('adv-modes', walk, map))
+    }
+    const { form, input, submit } = entry('Your learning goal', 'Plan my route', plan)
+    function plan(text) {
       if (!nav.querySelector('.adv-reset')) nav.prepend(button('Reset', reset, 'adv-reset'))
-      run('Planning your route…', () => api.create(text), adventure => route(adventure), locked => {
-        submit.disabled = input.disabled = locked
+      const create = async () => checkedAdventure(await api.create(text))
+      run('Checking sources and planning your route…', create, enter, locked => {
+        if (locked) requestedGoal = input.value = text
+        submit.textContent = locked ? 'Planning…' : 'Plan my route'
+        submit.disabled = input.disabled = walk.disabled = map.disabled = locked
         for (const chip of chips) chip.disabled = locked
-      })
-    })
+      }, 30_000)
+    }
     const chips = examples.map(example => button(example, () => {
       input.value = example
       input.focus()
     }))
     scene('map', 'What would you like to practice?', form, div('adv-row adv-examples', ...chips))
+    if (retry) plan(retry)
   }
 
-  function route(adventure, result, restored = false, reply) {
+  async function enter(adventure) {
+    const restored = adventure.completed?.includes('market')
+    if (!use3D) return route(adventure, null, restored)
+    clear()
+    const current = generation
+    world = new AbortController()
+    let result
+    function fallback(message = '') {
+      if (current !== generation) return
+      route(adventure, result, restored, undefined, message)
+    }
+    nav.prepend(button('New goal', reset), button('2D map', () => fallback()))
+    scene('map', adventure.title, label(restored ? 'Market complete' : lessonLabel(adventure)),
+      element('p', '', adventure.cards[restored ? 1 : 0].objective))
+    content.setAttribute('aria-busy', 'true')
+    status.textContent = 'Opening the 3D walk…'
+    timer = setTimeout(() => fallback('3D took too long to load. Continuing in 2D.'), 10_000)
+    try {
+      const mountWorld = await loadWorld(world.signal)
+      if (current !== generation) return
+      clearTimeout(timer)
+      if (!mountWorld) return fallback('WebGL 2 is unavailable. Continuing in 2D.')
+
+      // Keep the existing 2D view and its styles outside the full-viewport scene.
+      const host = div('adv-world')
+      root.replaceChildren(host)
+      const cleanup = mountWorld({
+        root: host, voice, adventure,
+        api: {
+          ...api,
+          async turn(...args) {
+            const turn = await api.turn(...args)
+            // Switching to the map must retain a win even when persistence is offline.
+            if (turn.status === 'completed') result = turn.result
+            return turn
+          },
+        },
+        onReset() { if (current === generation) reset() },
+        onFallback: () => fallback('Continuing in 2D.'),
+      })
+      // An unsupported renderer can request fallback during mount itself.
+      if (current !== generation) cleanup?.()
+      else if (typeof cleanup === 'function') removeWorld = cleanup
+      else fallback('3D could not start. Continuing in 2D.')
+    } catch {
+      fallback('3D could not load. Continuing in 2D.')
+    }
+  }
+
+  function route(adventure, result, restored = false, reply, message = '') {
     clear()
     nav.prepend(button('New goal', reset))
-    const { cards, mode, title } = adventure
+    const { cards, title } = adventure
     const done = restored || !!result
     const map = div('adv-art adv-map')
     const deck = div('adv-deck')
@@ -177,14 +285,24 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     const heading = element('h1', '', title)
     heading.tabIndex = -1
     const panel = div('adv-panel', heading, label(done ? '✓ 1 / 3 complete' : '0 / 3 complete'))
-    if (mode === 'sample') panel.append(div('adv-note', 'Sample adventure'))
-    if (result) {
+    if (!restored) {
+      const note = div('adv-row adv-note', lessonLabel(adventure))
+      if (!done && !researched(adventure)) note.append(button('Retry research', () => {
+        clear()
+        goal(requestedGoal)
+      }))
+      panel.append(note)
+    }
+    if (message) panel.append(div('adv-note', message))
+    if (reply) {
       panel.append(div('adv-line', label('Mali'), div('', reply.text)))
       if (voice?.play) {
         const mute = muteButton()
         nav.prepend(mute)
         play(adventure.id, reply)
       }
+    }
+    if (result) {
       panel.append(div('adv-evidence', label('You said'), element('blockquote', '', result.quote),
         label('What changed'), element('p', '', result.effect)))
       if (!result.saved) panel.append(div('adv-note', 'Progress not saved. This result is only available here.'))
@@ -231,9 +349,10 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   function play(id, line) {
     if (muted || !voice?.play) return
     const current = generation
-    status.textContent = 'Speaking…'
+    // The voice binding reports actual playback until the audio ends.
+    status.textContent = 'Loading audio…'
     function finish(message) {
-      if (current === generation && status.textContent === 'Speaking…') status.textContent = message
+      if (current === generation && status.textContent === 'Loading audio…') status.textContent = message
     }
     try {
       Promise.resolve(voice.play(id, line.lineId)).then(() => finish(''), () => finish('Audio unavailable.'))
@@ -268,13 +387,17 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
         unavailable: 'Audio unavailable. You can type your reply.',
       })[value] || ''
     }
+    let micAvailable = false
     if (voice?.bind) {
-      try { unbind = voice.bind(mic, send, state) }
+      try {
+        unbind = voice.bind(mic, send, state)
+        micAvailable = !mic.disabled
+      }
       catch { mic.disabled = true; state('unavailable') }
     }
     function lock(locked) {
       submit.disabled = input.disabled = coach.disabled = locked
-      if (unbind) mic.disabled = locked
+      if (micAvailable) mic.disabled = locked
     }
     function caption(speaker, text) {
       log.append(div('adv-line', label(speaker), div('', text)))
@@ -310,7 +433,7 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   clear()
   if (resumeId) {
     nav.prepend(button('New goal', reset))
-    run('Restoring your route…', () => api.progress(resumeId), progress => route(progress, null, true))
+    run('Restoring your route…', () => api.progress(resumeId), enter, undefined, 10_000)
   } else goal()
   return cleanup
 }
