@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { boundaryConversation, boundarySample, discountConversation } from '../fixtures/adventures.mjs';
+import { createGame } from '../lib/game.mjs';
+import { createServices } from '../lib/services.mjs';
+import { speak } from '../lib/audio.mjs';
+
+const refusal = 'I can’t take the shift tonight';
+const greeting = 'Could you help me close the café tonight?';
+const conflict = { status: 409 };
+const missing = { status: 404 };
+
+test('sample café requires a confirmed win, reacts to the player and keeps issued lines local', async () => {
+  const game = createGame();
+  const { id, opening } = await game.create('Say no');
+  const other = await game.create('Say no');
+  for (const [key, text] of [['', ''], ['bad', null], ['bad', '  ']]) {
+    await assert.rejects(game.cafe(id, key, text), { status: 400 });
+  }
+  await assert.rejects(game.cafe('unknown', 'hi', ''), missing);
+  await assert.rejects(game.cafe(id, 'hi', ''), conflict);
+  await game.turn(id, 'market', refusal);
+  await assert.rejects(game.cafe(id, 'market', refusal), conflict);
+  const before = await game.progress(id);
+  const { reply } = await game.cafe(id, 'hi', '');
+  assert.match(reply.text, /Sample.*close the café.*in return/);
+  assert.equal(game.speakerFor(id, opening.lineId), 'mali');
+  assert.equal(game.speakerFor(id, reply.lineId), 'barista');
+  assert.equal(game.resolveLine(id, reply.lineId), reply.text);
+  for (const read of [game.resolveLine, game.speakerFor]) {
+    assert.throws(() => read(other.id, reply.lineId), missing);
+    assert.throws(() => read(id, 'invented'), missing);
+  }
+  assert.match((await game.cafe(id, 'one', 'Maybe')).reply.text, /count on you/);
+  assert.match((await game.cafe(id, 'two', refusal)).reply.text, /ask someone else/);
+  assert.deepEqual(await game.progress(id), before);
+  await assert.rejects(game.turn(id, 'again', refusal), conflict);
+  await game.hint(other.id);
+  await game.turn(other.id, 'win', refusal);
+  assert.match((await game.cafe(other.id, 'hi', '')).reply.text, /who’s staying/);
+});
+
+test('Grok gets the revised objective and café history only, including after service restart', async t => {
+  const original = process.env;
+  process.env = { ...original, ELEVENLABS_API_KEY: 'fake', ELEVENLABS_VOICE_ID: 'first',
+    ELEVENLABS_BARISTA_VOICE_ID: 'second' };
+  t.after(() => { process.env = original; });
+  let row;
+  const convex = {
+    mutation: t.mock.fn((ref, progress) => { row = structuredClone(progress); return true; }),
+    query: () => row,
+  };
+  const question = 'Would stacking the terrace chairs help?';
+  const answer = 'Yes, please stack them by the river gate.';
+  const prompts = [];
+  const voices = [];
+  const clients = {
+    exa: null, convex,
+    generateJSON({ input }) {
+      if (input.goal) return boundarySample();
+      if (input.mechanic) return {
+        reply: 'Can I count on you?', winReply: 'Thank you.', evidence: refusal,
+        discovery: false, effect: 'The shift is covered.',
+      };
+      prompts.push(input);
+      return { reply: input.greeting ? greeting : input.history.at(-1).text === question ? answer : 'Sorry?' };
+    },
+    speechRequest(url, options) {
+      voices.push([new URL(url).pathname.split('/').at(-2), JSON.parse(options.body).text]);
+      return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } });
+    },
+  };
+  const service = createServices(clients);
+  const { game } = service;
+  const { id, mode } = await game.create('Say no');
+  assert.equal(mode, 'live');
+  const win = await game.turn(id, 'win', refusal);
+  assert.equal(win.result.saved, true);
+  const { reply } = await game.cafe(id, 'hello', '');
+  assert.equal(reply.text, greeting);
+  assert.equal((await game.cafe(id, 'chairs', question)).reply.text, answer);
+  assert.deepEqual(prompts[1], {
+    objective: win.result.next.objective, greeting: false, boundary: true,
+    history: [{ speaker: 'barista', text: greeting }, { speaker: 'player', text: question }],
+  });
+  for (const { lineId } of [win.reply, reply]) {
+    const audio = await service.speak({
+      text: game.resolveLine(id, lineId), speaker: game.speakerFor(id, lineId),
+    });
+    await audio.arrayBuffer();
+  }
+  assert.deepEqual(voices, [['first', win.reply.text], ['second', greeting]]);
+  const fresh = createServices(clients).game;
+  const [first, duplicate] = await Promise.all([fresh.cafe(id, 'open', ''), fresh.cafe(id, 'open', '')]);
+  assert.deepEqual(first, duplicate);
+  assert.equal(first.reply.text, greeting);
+  assert.equal(fresh.speakerFor(id, first.reply.lineId), 'barista');
+  assert.throws(() => fresh.resolveLine(id, reply.lineId), missing);
+  assert.equal(prompts.length, 3);
+  assert.deepEqual(prompts[2], prompts[0]);
+  assert.deepEqual(prompts[2].history, []);
+  assert.deepEqual(await fresh.progress(id), row);
+  assert.equal(convex.mutation.mock.callCount(), 1);
+});
+
+test('unconfirmed or mismatched saved data cannot unlock a conversation', async t => {
+  const { progress } = boundaryConversation();
+  const generateJSON = t.mock.fn();
+  for (const row of [null, { ...progress, id: 'another' }, { ...progress, completed: [] }]) {
+    const game = createGame({ loadProgress: () => row, generateJSON });
+    await assert.rejects(game.cafe(progress.id, 'open', ''), row?.id === progress.id ? { status: 503 } : missing);
+  }
+  assert.equal(generateJSON.mock.callCount(), 0);
+});
+
+test('a pending café turn is shared, immutable on replay and isolated from other turns', async t => {
+  const { progress } = discountConversation();
+  const { id } = progress;
+  const pending = Promise.withResolvers();
+  const generateJSON = t.mock.fn(() => pending.promise);
+  const game = createGame({ loadProgress: () => progress, generateJSON });
+  const first = game.cafe(id, 'open', '');
+  const duplicate = game.cafe(id, 'open', '');
+  await assert.rejects(game.cafe(id, 'open', 'different'), conflict);
+  await assert.rejects(game.cafe(id, 'later', 'Wait'), conflict);
+  const text = 'Which saves more on lunch, 25% off 180 baht or 50 baht off?';
+  pending.resolve({ reply: text });
+  const result = await first;
+  const copy = await duplicate;
+  assert.deepEqual(result, copy);
+  result.reply.text = 'mutated';
+  assert.deepEqual(await game.cafe(id, 'open', ''), copy);
+  assert.equal(copy.reply.text, text);
+  assert.equal(generateJSON.mock.callCount(), 1);
+  assert.equal(generateJSON.mock.calls[0].arguments[0].input.objective, progress.cards[1].objective);
+});
+
+test('invalid replies and provider failures produce only labelled sample lines and bounded context', async () => {
+  const { progress } = discountConversation();
+  const invalid = [{ reply: 'I am Mali.' }, { reply: '<script>' }, { reply: 'x'.repeat(201) },
+    { reply: 'Deal!', completed: true }, { reply: '' }];
+  const prompts = [];
+  const game = createGame({ loadProgress: () => progress, generateJSON({ input }) {
+    prompts.push(input);
+    if (invalid.length) return invalid.shift();
+    throw new Error('provider details');
+  } });
+  for (let i = 0; i < 8; i++) {
+    const { reply } = await game.cafe(progress.id, String(i), i ? 'How?' : '');
+    assert.match(reply.text, /^\[Sample\]/);
+    if (!i) assert.match(reply.text, /180 baht/);
+    assert.equal(game.resolveLine(progress.id, reply.lineId), reply.text);
+  }
+  assert.ok(prompts.at(-1).history.length <= 9);
+  assert.doesNotMatch(JSON.stringify(prompts), /Mali|script|Deal!|provider details/);
+});
+
+test('an unset barista voice uses the default ElevenLabs voice', async () => {
+  let path;
+  const audio = await speak({ speaker: 'barista', text: greeting }, {
+    env: { ELEVENLABS_API_KEY: 'fake', ELEVENLABS_VOICE_ID: 'default', ELEVENLABS_BARISTA_VOICE_ID: ' ' },
+    request(url) {
+      path = new URL(url).pathname;
+      return new Response('audio', { headers: { 'Content-Type': 'audio/mpeg' } });
+    },
+  });
+  await audio.arrayBuffer();
+  assert.match(path, /\/default\/stream$/);
+});
