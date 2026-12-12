@@ -40,6 +40,7 @@
   overflow-wrap: anywhere;
 }
 .world-mission {
+  flex: none;
   padding: 12px 15px;
   border-bottom: 1px solid var(--edge);
   max-height: 30dvh;
@@ -60,7 +61,8 @@
 /* The route has its own counter, separate from the three lesson segments. */
 .world .lesson-hud header span { display: none; }
 .world .lesson-hud header::before { content: 'Market lesson'; font-weight: 700; }
-.world .lesson-tip { max-height: none; }
+.world-sample .lesson-hud header::before { content: 'Sample lesson'; }
+.world .lesson-tip { max-height: min(42dvh, 22rem); }
 .world .lesson-tip p { margin-bottom: .65rem; }
 .world .lesson-tip section:not(:empty) { margin-bottom: .75rem; }
 
@@ -86,6 +88,7 @@
 .world button:enabled:hover { filter: brightness(1.15); }
 .world :is(button, summary, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .world-case { margin-top: .5rem; }
+.world-mission:has(.world-case details[open]) { max-height: 48dvh; }
 .world-case summary, .world-case a { color: #9be6da; cursor: pointer; margin-top: .35rem; }
 .world-case a { display: block; }
 .world-controls, .world-prompt {
@@ -106,25 +109,33 @@
 .world-prompt:empty { display: none; }
 
 .world .talk-panel {
+  display: flex;
+  flex-direction: column;
   bottom: var(--inset);
   max-height: 41dvh;
   width: min(36rem, 100% - var(--guide) - 3 * var(--inset));
   left: max(var(--guide) + 2 * var(--inset), 50% - 18rem);
   right: auto;
 }
+.world .talk-row { flex-shrink: 0; }
 .world .talk-leave { color: var(--gold); }
-.world .talk-captions { margin-block: .5rem; }
+.world .talk-captions { margin-block: .5rem; min-height: 1.5rem; }
 .world .talk-evidence { margin-bottom: 0; }
 /* The open debrief already shows the quote and its consequence. */
 .world:has(.lesson-tip:not([hidden])) .talk-evidence { display: none; }
+
+@media (max-height: 680px) {
+  .world .talk-panel { padding: .5rem .75rem; }
+  .world .talk-panel :is(button, input) { padding-block: .35rem; }
+}
 
 @media (max-width: 760px) {
   .world { --guide: min(20rem, 100% - 2 * var(--inset)); }
   .world-actions { left: var(--inset); justify-content: space-between; font-size: 13px; }
   .world-actions button { padding: 6px 8px; }
   .world-score { padding-inline: 3px; }
-  .world-guide { top: 4rem; max-height: calc(43dvh - 4rem); }
-  .world-mission { max-height: 11dvh; padding: 6px 12px; }
+  .world-guide { top: 4rem; max-height: calc(43dvh - 4rem); overflow: auto; }
+  .world-mission, .world-mission:has(.world-case details[open]) { max-height: 11dvh; padding: 6px 12px; }
   .world .lesson-hud { padding: 6px 12px; }
   .world .lesson-hud [role="progressbar"] { margin-top: 4px; }
   .world .talk-panel { inset-inline: var(--inset); width: auto; }
