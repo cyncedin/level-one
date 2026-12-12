@@ -8,16 +8,20 @@ Rehearsed on 12 December 2026 in Chrome 159 on the demo laptop. This check start
 | --- | --- | --- |
 | 0:00–0:20 | Choose **I want to get better at saying no** and **Plan my route**. | Wait for the avatar. Open **Sources** under **Researched**. A sample or unverified lesson cannot demonstrate live research. |
 | 0:20–0:45 | Explain how a clear answer lets someone make plans. Contrast a vague offer of a ride with a definite refusal that lets a friend book a taxi. Choose **Got it** and hold **W** until Mali’s prompt. Press **E**. | The example is about transport. Mali needs someone to cover a shift. Learn fills to **1/3**, with **0/3 stops**. |
-| 0:45–1:40 | Let Mali finish. Hold **Space** or the mic button, say “Maybe”, release and listen. Select **Ask coach**. Hold the mic button for “No, I cannot take the shift tonight.” | Mali still needs to know whether to call her sister. Practise fills to **2/3**. The coach adds no credit. Show the confirmed quote, consequence and revised objective. Apply fills to **3/3**, with **1/3 stops**. |
-| 1:40–2:20 | **Escape**, then follow the gold arrows. Hold **D** for about five seconds and **W** between the tables. Press **E** at the barista. Hear the closing request, decline and listen for a new plan. | The same scene follows the player. The café gives a second conversation and the route stays at **1/3**. |
+| 0:45–1:40 | Hold **Option (⌥)** or the mic button. Wait for **Listening**, say “Maybe”, release and listen. Select **Ask coach**. Hold again for “No, I cannot take the shift tonight.” | Mali still needs to know whether to call her sister. Practise fills to **2/3**. The coach adds no credit. Show the confirmed quote, consequence and revised objective. Apply fills to **3/3**, with **1/3 stops**. |
+| 1:40–2:20 | **Escape**, then follow the gold arrows. Hold **D** for about five seconds and **W** between the tables. Press **E** at the barista. Read **Your goal**, decline the closing request and check who will close. | The barista confirms the decision and the panel shows **Practice complete**. After three unresolved attempts practice ends without a win. The route stays at **1/3**. |
 | 2:20–2:40 | **Escape** and move away. Reload the same tab only after a confirmed save. | The completed lesson, **1/3 stops** and revised café objective return without the old quote. |
 | 2:40–3:00 | Reserve for speech or network delays. | Keep the tab open if the HUD says **Not saved**. |
 
-If a button still has focus after coaching, hold the mic button or click the scene before using Space. With a denied microphone, type the reply and send it. If speech fails, keep using the captions. When WebGL2 is unavailable, choose **Meet Mali** in the automatic 2D fallback.
+Option (Alt) works even with the reply field focused. Space types normally. If the browser blocks microphone access, allow it and hold again, or type the reply. If speech fails, keep using the captions. When WebGL2 is unavailable, choose **Meet Mali** in the automatic 2D fallback.
 
 ## Evidence and open issue
 
-**Physical audio passed on `1efa76975f391b017af56930a7a79209f8ad236b` only.** At 14:22 ICT on port 3219 the demo operator confirmed that both NPCs heard spoken English and answered through the laptop speakers. The operator rejected the quality of the barista’s response. Reproduce by recovering from “Maybe”, walking to the café and declining the closing request. Check that the barista accepts the decision and makes another plan in character. That judgement is still open. The rehearsal files contain no human recordings or transcripts.
+**Physical check.** At 14:22 ICT on `1efa769`, the operator confirmed that both NPCs heard spoken English and answered through the laptop speakers. On `02eed93` the operator found that Space typed into the focused reply field and that the barista kept asking questions. Recheck by focusing the field, holding Option and declining the closing shift. The barista should acknowledge the decision and end practice. A synthetic input run cannot confirm a physical microphone or speaker.
+
+**Reasoning and Scribe on `02eed93`.** Chrome recorded synthetic English audio. The live services were Exa, Grok 4.20 for planning, Grok 4.5 with minimal reasoning for dialogue, Scribe v2, ElevenLabs playback and local Convex. The researched lesson appeared in 4.326 s. All three walks held 60 fps. Audio started 5.566 s after “Maybe”, 7.214 s after the refusal and 4.731 s after the café reply. The cold restore took 66.766 s from the start. A fresh rust lesson reset both counters and the typed explanation earned a saved first-try win at 78.952 s. The separate live latency check failed the original 2.5 s target. All 262 automated tests passed.
+
+**Café finish on `24f75d0`.** The browser check verified a visible objective, disabled input after completion, one saved market stop and no second request on returning to the barista. Live Grok checks with fixed scenarios ended after an English refusal with a check-back, a German refusal and a worked discount comparison. The barista asked about the missing step on an uncertain answer. All 264 tests passed with Chrome enabled.
 
 **Previous model baseline on `6c4ac4cec0075438165ca493f059d39ad3615375`**, including the updated café instructions and #38 HUD. Fresh production bundle, headless Chrome 159, WebGL2, 1280 × 800 at 1×. Live Exa, `grok-4.20-0309-non-reasoning` for both planning and dialogue, local Whisper, ElevenLabs with Chris at the café, and isolated local Convex. These timings predate the switch to `grok-4.5` with minimal reasoning for dialogue. Synthetic English input replaced the microphone track. Chrome recorded and sent each turn normally. The server chose the approved boundary lines after evaluating the turn. The automated run includes playback through the end of each line and excludes presenter narration.
 
@@ -53,14 +57,14 @@ ENGINE_CHROME="$DEMO_CHROME" LESSON_CHROME="$DEMO_CHROME" \
   WALK_CHROME="$DEMO_CHROME" WORLD_CHROME="$DEMO_CHROME" npm test
 ```
 
-To reproduce the previous model setup, use macOS with Samantha installed, the local Whisper and Convex services already running, and an untracked server file with the provider credentials and Chris as `ELEVENLABS_BARISTA_VOICE_ID`. This consumes provider credits and saves anonymous demo progress. The driver gives the file only to the game server. It starts on a free loopback port, restarts its own process on that port and closes it on exit.
+For a live rehearsal use macOS with Samantha installed, local Whisper and Convex services running and an untracked server file with the provider credentials and Chris as `ELEVENLABS_BARISTA_VOICE_ID`. This consumes provider credits and saves anonymous demo progress. The driver gives the file only to the game server. It starts on a free loopback port, restarts its own process on that port and closes it on exit.
 
 ```sh
-unset XAI_MODEL
+unset XAI_MODEL STT_PROVIDER
 CONVEX_URL=http://127.0.0.1:3226 WHISPER_SERVER_PORT=3348 \
-  STT_PROVIDER=whisper XAI_DIALOGUE_MODEL=grok-4.20-0309-non-reasoning \
+  XAI_DIALOGUE_MODEL=grok-4.5 \
   XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning \
   node scripts/check-3d.mjs --live .env.local
 ```
 
-The script also walks back to Mali for a typed, first-try rust explanation after the timed portion. Timing starts before loading the game. The walk counts animation-frame intervals while movement keys are held. Speech timing starts at Space keyup and stops on the first animation frame where a decoded playback sample exceeds 0.01 in absolute amplitude. It includes WebM capture finalization, transcription, dialogue, synthesis, buffering and decoding. The meter runs before physical speaker output, with about one frame of sampling uncertainty. No player recordings, browser trace or transcript is written to the repository.
+The script also walks back to Mali for a typed, first-try rust explanation after the timed portion. Timing starts before loading the game. The walk counts animation-frame intervals while movement keys are held. Speech timing starts at Option release and stops on the first animation frame where a decoded playback sample exceeds 0.01 in absolute amplitude. It includes WebM capture finalization, transcription, dialogue, synthesis, buffering and decoding. The meter runs before physical speaker output, with about one frame of sampling uncertainty. No player recordings, browser trace or transcript is written to the repository.

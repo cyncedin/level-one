@@ -86,7 +86,16 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await page.locator('.talk-status').filter({ hasText: 'Captions are on' }).waitFor();
   await move('s', 700); // Locked while the camera approaches Mali.
   assert.ok(change(still, await frame(page)) > 5);
+  await page.locator('.talk-input').focus();
   await page.keyboard.press('Space');
+  assert.equal(await page.locator('.talk-input').inputValue(), ' ');
+  assert.ok(!await page.evaluate(() => globalThis.denied));
+  await page.keyboard.down('Alt');
+  try {
+    await page.waitForFunction(() => globalThis.denied, null, { timeout: 4_000 });
+  } finally {
+    await page.keyboard.up('Alt');
+  }
   assert.ok(await page.evaluate(() => globalThis.denied));
   await progress(1, 0);
   await submit('Maybe');
@@ -117,8 +126,12 @@ test('sample walk, counter collision, two-way café and recovery without models 
   await move('d', 4950);
   await move('w', 'barista');
   await talk('Barista');
+  assert.match(await read('.talk-practice'), /Your goal.*Decline/);
   assert.match(await read('.talk-reply'), /\[Sample\].*close/i);
   await submit('No, I cannot stay.');
+  assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
+  assert.ok(await page.locator('.talk-input').isHidden());
+  assert.ok(await page.locator('.talk-mic').isHidden());
   assert.match(await read('.talk-reply'), /ask someone else/i);
   await progress(3, 1);
   await leave();

@@ -129,7 +129,7 @@ function instrument(clips) {
   };
 
   window.addEventListener('keyup', event => {
-    if (event.code === 'Space') released = performance.now();
+    if (event.key === 'Alt') released = performance.now();
   }, true);
   // Measure decoded samples in the actual playback path. Greetings have no key release.
   const play = HTMLMediaElement.prototype.play;
@@ -198,14 +198,19 @@ async function live(envFile) {
     }
 
     async function speak(label) {
-      await page.locator('.world-view').focus();
+      // Reproduce the demo laptop's focused reply field during push-to-talk.
+      await page.locator('.talk-input').focus();
       const transcript = page.waitForResponse('**/api/transcribe');
-      await page.keyboard.down('Space');
-      await page.waitForFunction(n => globalThis.rehearsal.ready >= n, ++spoken, { timeout: 10_000 });
-      await page.keyboard.up('Space');
+      await page.keyboard.down('Alt');
+      try {
+        await page.locator('.talk-status').filter({ hasText: 'Listening' }).waitFor({ timeout: 5_000 });
+        await page.waitForFunction(n => globalThis.rehearsal.ready >= n, ++spoken, { timeout: 10_000 });
+      } finally {
+        await page.keyboard.up('Alt');
+      }
       assert.ok((await transcript).ok(), 'Transcription failed');
       const ms = await playback();
-      assert.ok(ms > 0, 'Missing Space release');
+      assert.ok(ms > 0, 'Missing Option release');
       latencies.push(ms);
       mark(label + ' release to audio (ms)', ms);
     }
@@ -248,12 +253,16 @@ async function live(envFile) {
     await talk('Barista');
     assert.equal(await playback(), null);
     const greeting = await read('.talk-reply');
+    assert.match(await read('.talk-practice'), /Your goal.*Decline/);
     assert.ok(!greeting.includes('[Sample]'), 'Café opening fell back to a sample');
     assert.ok(/clos(e|ing)/i.test(greeting), 'Café opening missed the closing request');
     await speak('Barista');
     assert.ok(/\b(no|cannot|can['’]t)\b/i.test(await read('.talk-player')), 'Check café transcription');
     const response = await read('.talk-reply');
     assert.ok(response && response !== greeting && !response.includes('[Sample]'));
+    assert.doesNotMatch(response, /\?/);
+    assert.match(await read('.talk-practice'), /Practice complete.*Esc/);
+    assert.ok(await page.locator('.talk-mic').isHidden());
     assert.ok(!/\b(?:can|could|would|will) you (?:help|stay|close|cover)/i.test(response),
       'Barista repeated the request after a refusal');
     await progress(3, 1);

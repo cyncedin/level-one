@@ -179,6 +179,22 @@ test('offline coaching and clarification select guided practice without requirin
   }
 });
 
+test('a short private rubric shared with a teaching phrase cannot break a valid refusal', async t => {
+  const draft = boundarySample();
+  draft.privateBrief.criterion = 'Clear refusal';
+  const { api, wire, spoken } = await connect(t, { generateJSON: ({ input }) => input.goal ? draft : {
+    reply: 'Can I count on you?', winReply: 'Thank you.', evidence: '', discovery: false, effect: 'Mali plans ahead.',
+  } });
+  const { id, mode } = await api.create(goal);
+  assert.equal(mode, 'live');
+  const win = await api.turn(id, 'no', 'No.');
+  assert.equal(win.status, 'completed');
+  assert.equal(win.result.quote, 'No.');
+  assert.match(win.feedback, /arrange cover/);
+  await (await api.speech(id, win.reply.lineId)).arrayBuffer();
+  assert.doesNotMatch(JSON.stringify([wire, spoken]), /clear refusal/i);
+});
+
 test('private answers and proposed feedback never reach a discount retry or its audio', async t => {
   const draft = discountSample();
   draft.adventure.learning = { research: 'unverified', steps: [

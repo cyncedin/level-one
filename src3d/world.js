@@ -139,7 +139,7 @@ export function mountWorld({ root, api, voice, adventure, onReset, onFallback })
       onFocus(id) {
         active = id;
         directions();
-        // Release focused lesson buttons so Space reaches push-to-talk.
+        // Return keyboard focus to the scene after using the lesson controls.
         canvas.focus({ preventScroll: true });
         talk.open(id);
       },

@@ -20,7 +20,7 @@ Open [Level One](http://127.0.0.1:3219/) in a WebGL2 browser. `npm start` builds
 1. Select **I want to get better at saying no** and **Plan my route**. Without provider keys you get a labelled sample. Read the worked example and choose **Got it**.
 2. Walk forward with **W** to reach Mali. Use **WASD** or the arrow keys to move, drag to look around, and press **E** at the counter.
 3. Try “Maybe”, **Ask coach**, then “I can’t take the shift tonight.” The lesson fills **Learn**, **Practise** and **Apply**. The route counts one completed stop.
-4. Press **Escape** and follow the gold arrows to the right, then forward to the café. Press **E** and answer the barista. This practice keeps the route at one stop.
+4. Press **Escape** and follow the gold arrows to the right, then forward to the café. Press **E** and read **Your goal**. Give the barista a clear answer. **Practice complete** ends the conversation. After three unresolved attempts the exercise ends without a win. Press **Escape** to walk again. Café practice keeps the route at one stop.
 
 The **2D map** option opens the illustrated route. If WebGL2 or the bundle is unavailable, the same adventure continues there. Choose **Meet Mali** to start the exchange. Without a confirmed save, keep the tab open.
 
@@ -44,7 +44,7 @@ Set variables in the server environment or in an untracked `.env.local` using [.
 
 Each route uses its specific override first, then `XAI_MODEL`, then its default. Blank values are ignored. For the live demo set `XAI_PLANNER_MODEL=grok-4.20-0309-non-reasoning` and `XAI_DIALOGUE_MODEL=grok-4.5`. Check the lesson examples and cited sources before presenting.
 
-For voice, use a browser with WebM recording and allow microphone access. Press and hold the microphone button or Space outside the text field, then release within 12 seconds. Typing and captions work without audio. Server timings report event names and elapsed milliseconds only.
+For voice, allow microphone access in a browser with WebM recording. Hold **Option (⌥)** on Mac or **Alt** on other keyboards, wait for **Listening**, speak, then release within 12 seconds to send. The shortcut works with the reply field focused. Space types normally. You can also hold the microphone button or type a reply. Server timings report event names and elapsed milliseconds only.
 
 With an ElevenLabs key, the server sends the recorded turn to Scribe v2 for automatic language detection, including English and German. Standard provider processing may retain recordings. The game saves neither audio nor transcripts. If the key is absent, Scribe fails or the request takes over one second, the server uses local Whisper when configured. Set `STT_PROVIDER=whisper` before starting the server to bypass cloud transcription.
 
