@@ -40,6 +40,21 @@ test('ambivalence and agreement stay open even with proposed evidence', () => {
   }
 });
 
+test('a German refusal belongs to the player, while agreement, uncertainty and quotations stay open', () => {
+  for (const line of ['Nein, leider nicht.', 'Ich kann leider nicht.', 'Leider kann ich heute Abend nicht.',
+    'Ich schaffe es leider nicht.', 'Ich kann deine Shift nicht covern.',
+    'Bitte frag sie nach Hilfe, weil ich es leider nicht schaffen kann.']) {
+    assert.equal(attempt('boundary', line).quote, line);
+  }
+  for (const line of ['Kein Problem!', 'Nein, kein Problem, ich übernehme.', 'Vielleicht kann ich nicht.',
+    'Ich kann nicht Nein sagen.', 'Kannst du meine Schicht nicht übernehmen?',
+    'Meinst du, ich kann deine Schicht nicht übernehmen?', 'Do you mean I can’t cover your shift?',
+    'Meinst du ich kann nicht einspringen', 'Are you saying I can’t cover your stall',
+    'No, can you cover my shift instead?', 'Did you say “I cannot take the shift”?']) {
+    assert.deepEqual(attempt('boundary', line), open, line);
+  }
+});
+
 test('semantic evidence must be an exact current player quote', () => {
   const line = 'Roots absorb water from the soil.';
   assert.equal(attempt('general', line, { evidence: 'Roots absorb water' }).complete, true);

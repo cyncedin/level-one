@@ -71,6 +71,88 @@ test('a clean start can finish the labelled sample without any providers', async
   await rejected(client, api.practice(), 503, 'missing_key');
 });
 
+for (const mode of ['live', 'sample']) {
+  test(mode + ' lets Mali accept a clear English or German no even if Grok misses the quote', async t => {
+    const { api } = await connect(t, { generateJSON: mode === 'sample' ? null : ({ input }) =>
+      input.goal ? boundarySample() : {
+        reply: 'Sorry, I can’t cover your shift.', winReply: 'I can’t help.', evidence: '',
+        discovery: false, effect: 'The player needs cover.',
+      } });
+    for (const [text, thanks] of [
+      ['Nein, leider nicht.', /meine Schwester/],
+      ['No, unfortunately not.', /my sister/],
+      ['I can’t cover your shift tonight.', /my sister/],
+      ['Tut mir leid, ich kann deine Schicht heute Abend leider nicht übernehmen.', /meine Schwester/],
+    ]) {
+      const { id, mode: actual } = await api.create(goal);
+      assert.equal(actual, mode);
+      const turn = await api.turn(id, 'decline', text);
+      assert.equal(turn.status, 'completed', text);
+      assert.equal(turn.result.quote, text);
+      assert.match(turn.reply.text, thanks);
+      assert.doesNotMatch(turn.reply.text, /your shift|deine Schicht/i);
+      assert.match(turn.result.effect, /Mali calls her sister/);
+    }
+  });
+
+  test(mode + ' keeps the stall with Mali through questions, retries and a German refusal', async t => {
+    const requests = [];
+    const generateJSON = ({ input }) => {
+      if (input.goal) return boundarySample();
+      requests.push(input);
+      return {
+        reply: requests.length % 2 ? 'Ich kann deine Shift nicht covern.' : 'Sorry, I can’t take your shift.',
+        winReply: 'Okay.', evidence: input.history.at(-1).text, discovery: false, effect: 'Done.',
+      };
+    };
+    const { api } = await connect(t, { generateJSON: mode === 'sample' ? null : generateJSON });
+    const { id, opening, mode: actual } = await api.create('Ich möchte lernen, Nein zu sagen.');
+    assert.equal(actual, mode);
+    const history = [{ speaker: 'mali', text: opening.text }];
+    for (const text of ['Kein Problem.', 'Was meinst du, du kannst meine Shift nicht covern?',
+      'Kannst du meine Schicht übernehmen?', 'Do you mean I can’t cover your shift?', 'Maybe', 'Maybe']) {
+      const turn = await api.turn(id, randomUUID(), text);
+      assert.equal(turn.status, 'playing', text);
+      history.push({ speaker: 'player', text });
+      if (mode === 'live') assert.deepEqual(requests.at(-1).history, history);
+      const line = turn.reply.text;
+      if (text === 'Kein Problem.') {
+        assert.match(line, /einplanen/);
+        assert.match(turn.feedback, /offer to help/);
+      }
+      assert.doesNotMatch(line, /deine Shift|your shift|I can’t take|ich kann deine/i);
+      assert.ok(!history.some(entry => entry.text === line), line);
+      history.push({ speaker: 'mali', text: line });
+    }
+    const text = 'Bitte frag sie nach Hilfe, weil ich es leider nicht schaffen kann.';
+    const win = await api.turn(id, 'decline', text);
+    assert.equal(win.status, 'completed');
+    assert.equal(win.result.quote, text);
+    assert.match(win.reply.text, /meine Schwester/);
+    assert.deepEqual(win.result.next, boundarySample().privateBrief.guided);
+  });
+}
+
+test('Mali uses the published exchange when a model repeats a follow-up outside roleplay', async t => {
+  const histories = [];
+  const { api } = await connect(t, { generateJSON: ({ input }) => {
+    if (input.goal) return explanationSample();
+    histories.push(input.history);
+    return { reply: 'Where does the heat come from?', winReply: 'Now I understand.',
+      evidence: '', discovery: false, effect: 'Mali understands.' };
+  } });
+  const { id, opening } = await api.create('Explain melting ice');
+  const history = [{ speaker: 'mali', text: opening.text }];
+  for (const text of ['It melts.', 'The tea warms it.', 'Do you mean the ice?']) {
+    const { reply, status } = await api.turn(id, randomUUID(), text);
+    assert.equal(status, 'playing');
+    history.push({ speaker: 'player', text });
+    assert.deepEqual(histories.at(-1), history);
+    assert.ok(!history.some(entry => entry.text === reply.text), reply.text);
+    history.push({ speaker: 'mali', text: reply.text });
+  }
+});
+
 test('the English UI, Classic and the verified cup share an origin with explicit practice only', async t => {
   const url = 'https://example.org/case';
   const search = t.mock.fn(() => ({ output: {
@@ -174,21 +256,20 @@ for (const [sample, conversation, goal, attempt] of [
 ]) {
   test(sample().adventure.mechanic + ' keeps a valid follow-up when a success line is blank or too long', async t => {
     const { text, turn } = conversation().steps[0];
-    const reply = 'Could you walk me through that?';
-    const proposal = { reply, winReply: turn.reply.text, effect: turn.result.effect, evidence: '', discovery: false };
+    const proposal = { winReply: turn.reply.text, effect: turn.result.effect, evidence: '', discovery: false };
     let draft;
     const generateJSON = t.mock.fn(({ input }) => input.goal ? sample() : draft);
     const client = await connect(t, { generateJSON });
     const { api } = client;
     const { id, mode } = await api.create(goal);
     assert.equal(mode, 'live');
-    for (const [answer, fields] of [
-      [attempt, { winReply: '' }],
-      [attempt, { winReply: 'I see. Thanks. That makes sense.' }],
-      [attempt, { effect: '   ' }],
-      ['I am not sure.', { evidence: 'I am not sure.' }],
+    for (const [answer, reply, fields] of [
+      [attempt, 'Could you walk me through that?', { winReply: '' }],
+      [attempt, 'How did you get there?', { winReply: 'I see. Thanks. That makes sense.' }],
+      [attempt, 'What comes first?', { effect: '   ' }],
+      ['I am not sure.', 'Which part is unclear?', { evidence: 'I am not sure.' }],
     ]) {
-      draft = { ...proposal, ...fields };
+      draft = { ...proposal, reply, ...fields };
       const retry = await api.turn(id, randomUUID(), answer);
       assert.equal(retry.status, 'playing');
       assert.equal(retry.reply.text, reply);
@@ -196,7 +277,7 @@ for (const [sample, conversation, goal, attempt] of [
     }
     await rejected(client, api.progress(id), 404, 'not_found');
     assert.doesNotMatch(JSON.stringify(client.responses), /winReply|That makes sense|privateBrief/);
-    draft = { ...proposal, evidence: text };
+    draft = { ...proposal, reply: 'Could you explain that step?', evidence: text };
     const win = await api.turn(id, 'finish', text);
     assert.equal(win.status, 'completed');
     assert.equal(win.reply.text, turn.reply.text);
