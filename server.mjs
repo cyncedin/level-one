@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
+import { createMatchService } from './lib/match.mjs';
 import { createServices } from './lib/services.mjs';
 import { serveWorldFile } from './lib/world-files.mjs';
 import {
@@ -12,6 +13,12 @@ import {
 const files = new Map([
   ['/', 'world.html'],
   ['/world.html', 'world.html'],
+  ['/match', 'public/match.html'],
+  ['/public/match.css', 'public/match.css'],
+  ['/public/match.js', 'public/match.js'],
+  ['/public/SchibstedGrotesk-VF.ttf', 'public/SchibstedGrotesk-VF.ttf'],
+  ['/public/landing.css', 'public/landing.css'],
+  ['/public/landing-marks.css', 'public/landing-marks.css'],
   ['/assets/chiang-mai.png', 'assets/chiang-mai.png'],
   ['/assets/mali.png', 'assets/mali.png'],
   ['/assets/icon.svg', 'assets/icon.svg'],
@@ -26,6 +33,7 @@ const files = new Map([
   ['/public/cup.css', 'public/cup.css'],
 ]);
 const types = {
+  '.ttf': 'font/ttf',
   '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.glb': 'model/gltf-binary',
 };
@@ -140,15 +148,16 @@ function speechBridge(speak) {
   };
 }
 
-async function gameRequest(req, res, game, transcribe, stream) {
+async function gameRequest(req, res, game, transcribe, stream, match) {
   const route = req.url.slice('/api/'.length);
   const audio = route === 'transcribe';
-  if (!audio && !Object.hasOwn(requests, route)) return fail(res, 404);
+  const practice = route === 'match';
+  if (!audio && !practice && !Object.hasOwn(requests, route)) return fail(res, 404);
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return fail(res, 405);
   }
-  if (!sameOrigin(req) || req.headers['x-level-one'] !== 'game') return fail(res, 403);
+  if (!sameOrigin(req) || req.headers['x-level-one'] !== (practice ? 'practice' : 'game')) return fail(res, 403);
   const type = req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
   if (type !== (audio ? 'audio/webm' : 'application/json')
       || req.headersDistinct['content-type'].length !== 1 || req.headers['content-encoding']) {
@@ -175,10 +184,12 @@ async function gameRequest(req, res, game, transcribe, stream) {
 
   let input;
   try {
-    input = requests[route](JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    input = practice ? body : requests[route](body);
   } catch {
     return fail(res, 400);
   }
+  if (practice) return json(res, 200, match(input));
   if (!game) return fail(res, 503);
   const { id, lineId, requestId, text } = input;
   switch (route) {
@@ -249,6 +260,7 @@ export async function findCase(exa) {
  *  @param {Partial<ReturnType<typeof createServices>>} [services] */
 export function gameServer(exa, { game, transcribe, speak } = {}) {
   const stream = speak && speechBridge(speak);
+  const match = createMatchService();
   // Everyone in this session gets the same case, even on concurrent requests.
   let sessionCase;
   return createServer(async (req, res) => {
@@ -274,7 +286,7 @@ export function gameServer(exa, { game, transcribe, speak } = {}) {
       }
     }
     try {
-      await gameRequest(req, res, game, transcribe, stream);
+      await gameRequest(req, res, game, transcribe, stream, match);
     } catch (error) {
       if (!res.destroyed) fail(res, [400, 404, 409, 413].includes(error?.status) ? error.status : 503);
     }

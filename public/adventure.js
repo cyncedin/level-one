@@ -82,7 +82,8 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
   status.setAttribute('role', 'status')
   const error = div('adv-error')
   error.setAttribute('role', 'alert')
-  view.append(div('adv-bar', label('✦ Level One · Chiang Mai'), nav), content, status, error)
+  const brand = label('✦ Level One · Chiang Mai')
+  view.append(div('adv-bar', brand, nav), content, status, error)
   root.replaceChildren(view)
 
   let generation = 0
@@ -110,6 +111,7 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
     content.replaceChildren()
     status.replaceChildren()
     error.replaceChildren()
+    brand.textContent = '✦ Level One · Chiang Mai'
     nav.replaceChildren()
     if (onClassic) nav.append(button('Classic', () => {
       cleanup()
@@ -190,7 +192,12 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       selectMode(use3D)
       nav.prepend(div('adv-modes', walk, map))
     }
+    brand.textContent = 'grok it'
+    const pair = element('a', 'landing-pair', 'Two players')
+    pair.href = '/match'
+    nav.append(pair)
     const { form, input, submit } = entry('Your learning goal', 'Plan my route', plan)
+    const begin = button('Begin', () => form.requestSubmit(), 'landing-begin')
     input.value = "I'm trying to learn to say no"
     input.onfocus = () => {
       input.select()
@@ -202,7 +209,8 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       run('Checking sources and planning your route…', create, enter, locked => {
         if (locked) requestedGoal = input.value = text
         submit.textContent = locked ? 'Planning…' : 'Plan my route'
-        submit.disabled = input.disabled = walk.disabled = map.disabled = locked
+        begin.textContent = locked ? 'Planning…' : 'Begin'
+        begin.disabled = submit.disabled = input.disabled = walk.disabled = map.disabled = locked
         for (const chip of chips) chip.disabled = locked
       }, 30_000)
     }
@@ -210,7 +218,14 @@ export function mountAdventure(root, { api, voice, cup, onClassic, resumeId, onR
       input.value = example
       input.focus()
     }))
-    scene('map', 'What would you like to practice?', form, div('adv-row adv-examples', ...chips))
+    const lines = (...parts) => parts.map(part => element('span', '', part))
+    const title = element('h1', '', ...lines('Don’t ', 'study it. ', 'Play it.'))
+    const intro = element('p', 'landing-sub', ...lines('Name anything. ', 'It becomes a game. ', 'Play until you understand.'))
+    const hero = div('landing-hero', title, div('landing-action', intro, begin,
+      element('p', 'landing-note', 'No sign-up. One sentence. Free.')))
+    const goalEntry = div('landing-goal', element('h2', '', 'Name anything.'), form)
+    content.replaceChildren(div('adv-landing', hero, goalEntry, div('adv-row adv-examples', ...chips)))
+    view.scrollIntoView?.({ block: 'start' })
     if (retry) plan(retry)
   }
 
