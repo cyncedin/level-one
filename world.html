@@ -1,13 +1,44 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Level One · Chiang Mai</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="public/adventure.css">
+<link rel="stylesheet" href="public/cup.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:var(--font-sans,system-ui)}[hidden]{display:none!important}
-main{max-width:1440px;margin:auto;container-type:inline-size}
+*{box-sizing:border-box}body{margin:0;font-family:var(--font-sans,system-ui);background:#09272a;color:#fff9e9}[hidden]{display:none!important}
+#notice:not(:empty){max-width:1280px;margin:auto;padding:1rem 4%;color:#ffe7aa}
+#notice:not(:empty) + #adventure .level-adventure{scroll-margin-top:6rem}
+.level-adventure h1[tabindex="-1"]:focus{outline:none}
+.level-adventure .adv-card:has(.adv-primary,.adv-cup){border-color:var(--gold)}
+.level-adventure .adv-cup:empty::before{content:"☕" / "Coffee cup";display:block;text-align:center;font-size:2rem}
+.level-adventure .adv-mic:disabled{cursor:default}
+@container (min-width:760px){
+  /* Keep the next action in view alongside the illustrated route. */
+  .level-adventure .adv-map:empty{width:100%;max-height:max(20rem,80svh);background-position:50% 36%}
+  .level-adventure .adv-content:has(.adv-deck){
+    display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+    align-items:start;column-gap:2%;padding:.4rem 4% 1rem;
+  }
+  .level-adventure .adv-map:has(.adv-marker){margin:0;border-radius:1rem}
+  .level-adventure .adv-panel:has(.adv-deck){display:contents}
+  .level-adventure .adv-panel:has(.adv-deck)>:not(.adv-deck){grid-column:1;margin-top:.7rem}
+  .level-adventure .adv-panel:has(.adv-deck)>h1{font-size:clamp(2rem,3.1cqw,2.6rem)}
+  .level-adventure .adv-deck{grid-column:2;grid-row:1 / span 9;grid-template-columns:minmax(0,1fr)}
+  .level-adventure .adv-evidence{grid-template-columns:1fr 1fr}
+  .level-adventure .adv-evidence blockquote{grid-row:2;margin:0}
+}
+@container (max-width:759px){
+  .level-adventure .adv-panel{gap:.65rem;padding-block:.9rem}
+  .level-adventure .adv-market{width:100%;max-height:26svh;background-position:50% 28%}
+  .level-adventure .adv-row:has(.adv-mic) button{padding-inline:.6rem}
+}
+#classic{max-width:clamp(780px,160svh - 6.4rem,1440px);margin:auto;container-type:inline-size}
+#adventure-link{display:inline-block;margin:.5rem 4%;font-size:1rem;min-height:44px;color:inherit;text-decoration:none}
+#adventure-link:hover{color:#163134}
 .scene{position:relative;overflow:hidden;isolation:isolate;color:#fff9e9;border-radius:var(--radius,14px);aspect-ratio:16/10;background:#102625}
-img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(180deg,#07182388,transparent 22%,transparent 65%,#041b24d9 100%)}
+.scene img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(180deg,#07182388,transparent 22%,transparent 65%,#041b24d9 100%)}
 header,.bottom{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:10px}header{top:5%}.brand,.kicker,.badge{font-size:clamp(10px,1.55cqw,18px);letter-spacing:.16em;text-transform:uppercase;font-weight:750;text-shadow:0 1px 4px #001b24}.brand{display:flex;align-items:center;gap:8px}.brand:before{content:'✦';font-size:1.75em;color:#ffdb78}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+:where(#classic) button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}:where(#classic) button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 .pin,.badge,.back,.choice{background:#081f25db;border:1px solid #fff6d742;backdrop-filter:blur(10px);border-radius:40px;font-size:clamp(12px,1.85cqw,22px);line-height:1.2;font-weight:550;padding:.65em 1em}
 .badge{font-size:clamp(10px,1.4cqw,17px);letter-spacing:.08em}
 .pin{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:.5em;padding:.35em .9em .35em .35em;box-shadow:0 3px 14px #0e232654;white-space:nowrap}
@@ -17,10 +48,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .pin:hover,.cta:hover,.choice:hover,.back:hover{background:#fff2c9;color:#163134}
 #market{left:23%;top:55%}#cafe{left:78%;top:44%}#summit{left:53%;top:25%}
 .bottom{bottom:6%;align-items:end}.kicker{color:#ffe69f;display:block;margin-bottom:.5em}
-h1,p{margin:0;font:500 clamp(23px,4.5cqw,66px)/1.06 Georgia,serif;letter-spacing:-.025em;text-shadow:0 2px 8px #122119}
+:where(#classic) :is(h1,p){margin:0;font:500 clamp(23px,4.5cqw,66px)/1.06 Georgia,serif;letter-spacing:-.025em;text-shadow:0 2px 8px #122119}
 .cta{padding:.85em 1.25em;border-radius:40px;font-size:clamp(12px,1.95cqw,24px);flex:none}
 #dialog .shade{background:linear-gradient(#190e1155,transparent 22%,transparent 50%,#160e0cde 79%,#100c0bfa)}
-#dialog .bottom{display:block;bottom:5%}p{font-size:clamp(18px,3.1cqw,41px);line-height:1.2;max-width:36em}
+#dialog .bottom{display:block;bottom:5%}:where(#classic) p{font-size:clamp(18px,3.1cqw,41px);line-height:1.2;max-width:36em}
 #actions{display:flex;gap:.7em;margin-top:2.2cqw;flex-wrap:wrap}.choice{background:#241e19bf;text-align:left;border-color:#ffedd687}
 @media(max-width:550px){
 .scene{aspect-ratio:4/5}#map img{object-fit:cover;height:64%;top:12%}#map .shade{background:linear-gradient(#0a2531 12%,transparent 25%,transparent 58%,#0a2531 76%)}
@@ -38,7 +69,11 @@ h1,p{margin:0;font:500 clamp(23px,4.5cqw,66px)/1.06 Georgia,serif;letter-spacing
 #practice .back{margin-bottom:12px}
 #practice a:focus-visible{outline:2px solid white}
 </style></head>
-<body><main>
+<body>
+<div id="notice" role="status"></div>
+<main id="adventure"></main>
+<main id="classic" lang="de" hidden>
+<a id="adventure-link" class="back" href="#adventure" lang="en">← Adventure</a>
 <section id="map" class="scene" aria-label="Weltkarte">
 <img src="assets/chiang-mai.png" alt="Nachtmarkt, Café und Bergtempel im Abendlicht von Chiang Mai"><div class="shade"></div>
 <header><div class="brand">Level One</div><div class="badge" id="score">0 / 3</div></header>
@@ -107,7 +142,8 @@ async function practice(){
   }
   try {
     const response = await fetch('/api/negotiation-case', {
-      method: 'POST', headers: { 'X-Level-One': 'practice' }, signal: request.signal
+      method: 'POST', mode: 'same-origin', redirect: 'error',
+      headers: { 'X-Level-One': 'practice' }, signal: request.signal
     });
     const data = await response.json();
     if (request.signal.aborted) return;
@@ -168,5 +204,19 @@ for(const [id,description] of [['cafe','Im Café · Zuhören'],['summit','Am Tem
     el('title').textContent=description;
   };
 }
-document.addEventListener('keydown',event=>{if(event.key==='Escape')showMap()});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && !el('classic').hidden){
+    showMap();
+    el('start').focus({preventScroll:true});
+  }
+});
+
+// The original standalone file and the Classic-only server can still play offline.
+function classicOnly(){
+  document.documentElement.lang='de';
+  el('adventure').hidden=el('adventure-link').hidden=true;
+  el('classic').hidden=false;
+}
+if(location.protocol==='file:') classicOnly();
+else import('/public/main.js').then(({mountBrowser})=>mountBrowser(document,showMap), classicOnly);
 </script></body></html>
