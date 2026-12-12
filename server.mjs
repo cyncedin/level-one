@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import { createServices } from './lib/services.mjs';
 import {
-  requests, validateAdventure, validateHint, validateProgress, validateTranscript, validateTurn,
+  requests, validateAdventure, validateCafe, validateHint, validateProgress, validateTranscript, validateTurn,
 } from './shared/contract.mjs';
 
 const files = new Map([
@@ -91,7 +91,7 @@ async function readBody(req, limit) {
 
 function speechBridge(speak) {
   const pending = new Map();
-  return async function stream(res, id, lineId, text) {
+  return async function stream(res, id, lineId, text, speaker) {
     const key = JSON.stringify([id, lineId]);
     const existing = pending.get(key);
     const job = existing ?? { clients: new Set(), chunks: [], controller: new AbortController() };
@@ -114,7 +114,7 @@ function speechBridge(speak) {
     pending.set(key, job);
     try {
       const { signal } = controller;
-      const audio = await speak({ text, signal });
+      const audio = await speak({ text, signal, speaker });
       if (!audio?.ok || !audio.body || !/^audio\/mpeg(?:;|$)/i.test(audio.headers.get('content-type'))) {
         await audio?.body?.cancel();
         throw new Error();
@@ -187,6 +187,8 @@ async function gameRequest(req, res, game, transcribe, stream) {
       const turn = await game.turn(id, requestId, text);
       return json(res, 200, validateTurn(turn, [{ speaker: 'player', text }]));
     }
+    case 'cafe':
+      return json(res, 200, validateCafe(await game.cafe(id, requestId, text)));
     case 'hint':
       return json(res, 200, validateHint(await game.hint(id)));
     case 'progress': {
@@ -198,7 +200,9 @@ async function gameRequest(req, res, game, transcribe, stream) {
       const line = await game.resolveLine(id, lineId);
       if (typeof line !== 'string' || !line.trim()) return fail(res, 404);
       if (!stream) return fail(res, 503);
-      if (!res.destroyed) return stream(res, id, lineId, line);
+      const speaker = game.speakerFor ? await game.speakerFor(id, lineId) : 'mali';
+      if (speaker !== 'mali' && speaker !== 'barista') return fail(res, 503);
+      if (!res.destroyed) return stream(res, id, lineId, line, speaker);
     }
   }
 }
