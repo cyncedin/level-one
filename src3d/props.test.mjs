@@ -131,6 +131,71 @@ test('travel stall faces the approach, food fits surfaces and a hanging lantern 
   cleanup();
 });
 
+test('the travel streetlamp stands under the garland with its heads across the span', async () => {
+  const scene = new Scene();
+  const lamp = model(0.207, 1, 0.52);
+  const cleanup = mountProps(scene, [anchor('lamp', [2.99, 2.68, -0.35])], {
+    async loadAsync() { return { scene: lamp }; },
+  });
+  await setImmediate();
+  const prop = scene.getObjectByName('lamp');
+  const box = new Box3().setFromObject(prop, true);
+  near(box.min.y, 0);
+  near(box.max.y, 2.4);
+  near(box.getCenter(new Vector3()).x, 2.99);
+  near(box.getCenter(new Vector3()).z, -0.35);
+  near(box.getSize(new Vector3()).x, 0.52 * 2.4);
+  assert.ok(box.max.z < 0, 'leave the eastbound walk clear');
+  assert.equal(prop.getObjectByProperty('isMesh', true).material.emissive.getHex(), 0);
+  cleanup();
+});
+
+test('paper lanterns hang by the loop and share a gently glowing amber material', async () => {
+  const scene = new Scene();
+  const lantern = model(0.535, 1, 0.53);
+  const anchors = [anchor('lamp', [2.99, 2.68, -0.35]), anchor('lamp', [5, 3, -2], 0.4)];
+  const cleanup = mountProps(scene, anchors, {
+    async loadAsync() { return { scene: lantern }; },
+  });
+  await setImmediate();
+  const lamps = scene.getObjectsByProperty('name', 'lamp');
+  assert.equal(lamps.length, 2);
+  for (const [i, lamp] of lamps.entries()) {
+    const [x, y, z] = anchors[i].position;
+    const box = new Box3().setFromObject(lamp, true);
+    near(box.max.y, y);
+    near(box.min.y, y - 0.56);
+    near(box.getCenter(new Vector3()).x, x);
+    near(box.getCenter(new Vector3()).z, z);
+    const { material } = lamp.getObjectByProperty('isMesh', true);
+    assert.equal(material, lantern.children[0].material);
+    const { r, g, b } = material.emissive;
+    assert.ok(r > g && g > b && b >= 0);
+    assert.ok(r * material.emissiveIntensity > 0 && r * material.emissiveIntensity < 0.3);
+  }
+  cleanup();
+});
+
+test('both stall pivots face east inside the reserved side stall footprint', async () => {
+  for (const baked of [false, true]) {
+    const scene = new Scene();
+    const stall = baked ? model(0.726, 1, 0.944) : model(0.7, 1, 0.993);
+    if (baked) stall.children[0].rotation.y = -Math.PI / 2;
+    const cleanup = mountProps(scene, [anchor('stall', [-6, 0, 2], Math.PI / 2)], {
+      async loadAsync() { return { scene: stall }; },
+    });
+    await setImmediate();
+    const prop = scene.getObjectByName('stall');
+    const box = new Box3().setFromObject(prop, true);
+    near(box.min.y, 0);
+    assert.ok(box.min.x >= -7.3 && box.max.x <= -4.7);
+    assert.ok(box.min.z >= 0.1 && box.max.z <= 3.9);
+    const counter = prop.getObjectByProperty('isMesh', true);
+    near(new Vector3(1, 0, 0).transformDirection(counter.matrixWorld).x, 1);
+    cleanup();
+  }
+});
+
 test('destroyed scenes discard late arrivals and never start a cup retry', async () => {
   const scene = new Scene();
   const late = Promise.withResolvers();

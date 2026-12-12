@@ -36,6 +36,8 @@ function fit(model, type) {
   fitted.add(model);
   root.add(fitted);
 
+  // Relative to height, the streetlamp's narrow side is 0.21 and the paper shade's is 0.53.
+  const standingLamp = type === 'lamp' && Math.min(x, z) < 0.35 * y;
   let scale;
   switch (type) {
     case 'palm': scale = 4.2 / y; break;
@@ -47,15 +49,26 @@ function fit(model, type) {
       if (z > x) fitted.rotation.y = -Math.PI / 2;
       scale = Math.min(2.75 / y, 3 / Math.max(x, z));
       break;
-    case 'lamp':
-      // This anchor is the garland wire. Suspend the lantern by its top loop.
+    case 'lamp': {
+      if (standingLamp) {
+        // Keep the two heads parallel to the garland and below its bulbs.
+        scale = 2.4 / y;
+        if (z > x) fitted.rotation.y = Math.PI / 2;
+        break;
+      }
+      // The anchor is the wire. Suspend the painted lantern by its top loop.
       scale = 0.56 / y;
       fitted.position.y = -0.56;
-      if (z > 2 * x) fitted.rotation.y = Math.PI / 2;
+      const shade = model.getObjectByProperty('isMesh', true)?.material;
+      if (shade?.emissive) {
+        shade.emissive.setHex(0xff963e);
+        shade.emissiveIntensity = 0.18;
+      }
       break;
+    }
   }
   fitted.scale.setScalar(scale);
-  return root;
+  return { root, standingLamp };
 }
 
 function release(root) {
@@ -103,8 +116,9 @@ export function mountProps(scene, anchors, loader = createLoader()) {
         continue;
       }
       for (const { position, yaw } of locations) {
-        const prop = template.clone();
+        const prop = template.root.clone();
         prop.position.fromArray(position);
+        if (template.standingLamp) prop.position.y = 0;
         prop.rotation.y = yaw;
         mounted.add(prop);
       }
