@@ -44,6 +44,14 @@ test('only distinct HTTPS sources with relevant short excerpts survive', async (
   });
 });
 
+test('truncated excerpts yield to a complete sentence without shifting source links', async () => {
+  const exa = { search: () => ({ results: [
+    { ...result, url: url + '/fragment', highlights: ['Assertiveness is ...'] },
+    { ...result, highlights: ['Assertiveness is ... ' + fact] },
+  ] }) };
+  assert.deepEqual(await research({ topic, exa }), expected);
+});
+
 test('missing client, pre-cancellation, failures and unsupported citations yield no evidence', async () => {
   let calls = 0;
   const exa = { search() {

@@ -109,6 +109,22 @@ test('the refusal exercise carries a supported principle into café practice wit
   }
 });
 
+test('respect supports a respectful refusal only when cited, and assertiveness alone cannot verify it', async () => {
+  const notes = ['Assertiveness is based on mutual respect.', 'Assertiveness workshops begin Monday.'];
+  const sources = ['Guide', 'Events'].map(title => ({ title, url: 'https://example.org/' + title }));
+  for (const indexes of [[0, 1], [1], []]) {
+    const plan = draft();
+    plan.adventure.learning = { steps: plan.adventure.cards.map(({ place }) => ({
+      place, skill: 'Decline clearly', principle: 'Assertiveness means giving a direct, respectful refusal.',
+      example: 'I cannot drive you tomorrow, so please book a taxi.', sourceIndexes: indexes,
+    })) };
+    const { adventure } = await planAdventure({ goal: examples[0].goal,
+      research: () => ({ notes, sources }), generateJSON: () => plan });
+    assert.deepEqual(adventure.learning.steps[0].sourceIndexes, indexes.includes(0) ? [0] : []);
+    assert.equal(adventure.learning.research, indexes.includes(0) ? 'grounded' : 'unverified');
+  }
+});
+
 test('display copy drops standalone citations while the lesson keeps its indexed evidence', async () => {
   const plan = draft();
   const source = { title: 'Guide', url: 'https://example.org/guide' };

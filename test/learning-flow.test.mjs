@@ -127,6 +127,54 @@ test('research precedes planning, feedback follows assessment, and one public sa
   assert.deepEqual(writes, [row]);
 });
 
+test('a hedged refusal gets one question and separate coaching before a clear no at each stop', async t => {
+  const writes = [];
+  const convex = { mutation(_ref, row) { writes.push(structuredClone(row)); return true; } };
+  // The model accepts even the first attempt. The game still decides when the exercise ends.
+  const { api, spoken } = await connect(t, { convex, generateJSON({ input, schema }) {
+    if (input.goal) return boundarySample();
+    if (input.greeting) return { reply: 'Could you help me close the café tonight?' };
+    if (input.boundary) return { reply: 'Understood, I’ll handle closing tonight.' };
+    return {
+      reply: 'Thanks, I’ll arrange cover.', winReply: 'Thank you.', discovery: false,
+      evidence: input.history.at(-1).text, effect: 'Mali arranges cover.',
+      feedback: schema.properties.feedback.enum[0],
+    };
+  } });
+  const { id, mode } = await api.create(goal);
+  assert.equal(mode, 'live');
+  const hedge = 'Oh I wish I could, but unfortunately I can’t';
+  const retry = await api.turn(id, 'hedge', hedge);
+  assert.equal(retry.status, 'playing');
+  assert.match(retry.feedback, /wish|unfortunately/i);
+  assert.match(retry.reply.text, /^[^?]+\?$/);
+  assert.equal(writes.length, 0);
+  const win = await api.turn(id, 'clear', 'No.');
+  assert.equal(win.status, 'completed');
+  assert.equal(win.result.quote, 'No.');
+  assert.equal(win.result.next.objective, guided);
+  assert.doesNotMatch(win.reply.text, /\?/);
+
+  await api.cafe(id, 'open', '');
+  const cafeRetry = await api.cafe(id, 'cafe-hedge', hedge + ' close tonight.');
+  assert.equal(cafeRetry.practice.state, 'active');
+  assert.match(cafeRetry.practice.feedback, /wish|unfortunately/i);
+  assert.match(cafeRetry.reply.text, /^[^?]+\?$/);
+  const done = await api.cafe(id, 'cafe-clear', 'No, I can’t close tonight.');
+  assert.equal(done.practice.state, 'complete');
+  assert.doesNotMatch(done.reply.text, /\?/);
+
+  const turns = [retry, win, cafeRetry, done];
+  for (const { reply } of turns) await (await api.speech(id, reply.lineId)).arrayBuffer();
+  assert.deepEqual(spoken.map(line => line.text), turns.map(turn => turn.reply.text));
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].completed, ['market']);
+  for (const feedback of [retry.feedback, win.feedback, cafeRetry.practice.feedback]) {
+    assert.ok(spoken.every(line => !line.text.includes(feedback)));
+    assert.ok(!JSON.stringify(writes).includes(JSON.stringify(feedback)));
+  }
+});
+
 test('absent research stays unverified, planner failure is labelled, and Classic runs only on request', async t => {
   const search = t.mock.fn((_query, options) => {
     if (!options.outputSchema) throw new Error();
